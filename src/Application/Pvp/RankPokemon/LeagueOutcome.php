@@ -7,12 +7,12 @@ namespace App\Application\Pvp\RankPokemon;
 use App\Domain\Pvp\Model\League;
 use App\Domain\Pvp\Model\PowerUpTarget;
 use App\Domain\Pvp\Model\RankedSpread;
-use App\Domain\Pvp\Model\RankWithinFloor;
 use App\Domain\Pvp\Model\SpeciesRank;
+use App\Domain\Pvp\Model\TradeOdds;
 
 /**
- * `best` is the best spread the IV floor leaves possible, and `withinFloor` where the
- * given spread stands among those; both rankings agree when there is no floor. A league
+ * `best` is the best spread the IV floor leaves possible, and `tradeOdds` where the
+ * given spread stands among those and how many of them beat it; both rankings agree when there is no floor. A league
  * is `ineligible` when no spread above the floor fits under its CP cap.
  *
  * `wildBest` is the best of all 4096, kept beside `best` when the floor leaves it out:
@@ -28,7 +28,7 @@ final readonly class LeagueOutcome
         public ?PowerUpTarget $powerUpTo = null,
         public ?PowerUpTarget $bestPowerUpTo = null,
         public bool $ineligible = false,
-        public ?RankWithinFloor $withinFloor = null,
         public ?RankedSpread $wildBest = null,
+        public ?TradeOdds $tradeOdds = null,
     ) {}
 }

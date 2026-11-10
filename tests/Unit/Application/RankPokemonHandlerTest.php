@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Application;
 
+use App\Application\Pvp\RankPokemon\BestForms;
 use App\Application\Pvp\RankPokemon\EvolutionRanker;
 use App\Application\Pvp\RankPokemon\EvolutionRanking;
+use App\Application\Pvp\RankPokemon\IvRankingCache;
 use App\Application\Pvp\RankPokemon\IvReader;
 use App\Application\Pvp\RankPokemon\LeagueOutcome;
 use App\Application\Pvp\RankPokemon\RankPokemonHandler;
@@ -112,8 +114,8 @@ final class RankPokemonHandlerTest extends TestCase
 
         self::assertNotNull($outcome?->best);
         self::assertGreaterThan(1, $outcome->best->position, 'the overall best, 0/13/13, cannot come from a trade');
-        self::assertSame(11 ** 3, $outcome->withinFloor?->total);
-        self::assertLessThan($outcome->spread?->position, $outcome->withinFloor->position);
+        self::assertSame(11 ** 3, $outcome->tradeOdds?->total);
+        self::assertLessThan($outcome->spread?->position, $outcome->tradeOdds->position);
         self::assertSame('0/13/13', (string) $outcome->wildBest?->iv, 'the best of a wild catch stays in sight');
     }
 
@@ -149,8 +151,80 @@ final class RankPokemonHandlerTest extends TestCase
         );
 
         self::assertNotNull($outcome?->spread, 'a wild catch weighed against a floor set for trades');
-        self::assertNull($outcome->withinFloor, 'no place among the spreads the floor allows');
+        self::assertNull($outcome->tradeOdds?->position, 'no place among the spreads the floor allows');
         self::assertSame(5, $outcome->best?->iv->attack);
+    }
+
+    public function testAWildCatchBetterThanAnyTradeIsBeatenByNone(): void
+    {
+        $outcome = $this->outcome(
+            new RankPokemonQuery(
+                'gengar',
+                new IvPattern(0, 13, 13),
+                [League::Great],
+                floor: IvFloor::fromString('best'),
+            ),
+            'gengar',
+            League::Great,
+        );
+
+        self::assertSame(0, $outcome?->tradeOdds?->beatenBy, 'no Best Friend trade can do better: stop trading');
+    }
+
+    public function testASpreadUnderTheBestTradeCountsTheTradesThatBeatIt(): void
+    {
+        $outcome = $this->outcome(
+            new RankPokemonQuery(
+                'gengar',
+                new IvPattern(5, 15, 14),
+                [League::Great],
+                floor: IvFloor::fromString('best'),
+            ),
+            'gengar',
+            League::Great,
+        );
+
+        self::assertGreaterThan(0, $outcome?->tradeOdds?->beatenBy);
+    }
+
+    public function testWithoutIvsThereIsNoTradeToWeigh(): void
+    {
+        self::assertNull($this->outcome(
+            new RankPokemonQuery('gengar', leagues: [League::Great], floor: IvFloor::fromString('best')),
+            'gengar',
+            League::Great,
+        )?->tradeOdds);
+    }
+
+    /**
+     * Several spreads side by side answer each league with one form: the one that league
+     * ranks best, as the inventory does — not the last evolution.
+     */
+    public function testEachLeagueIsAnsweredByTheFormItRanksBest(): void
+    {
+        $rankings = new InMemoryPvpRankingCatalog([
+            League::Great->value => [
+                'haunter' => new SpeciesRank(League::Great, 300, 1146, 70.0),
+                'gengar' => new SpeciesRank(League::Great, 615, 1146, 60.0),
+            ],
+            League::Ultra->value => ['gengar' => new SpeciesRank(League::Ultra, 200, 900, 75.0)],
+        ]);
+        $result = $this->handler($rankings)(new RankPokemonQuery('gastly', leagues: [League::Great, League::Ultra]));
+
+        $forms = BestForms::of($result);
+
+        self::assertSame(['great', 'ultra'], array_keys($forms));
+        self::assertSame('haunter', ($forms['great'] ?? null)?->species()->id->value);
+        self::assertSame('gengar', ($forms['ultra'] ?? null)?->species()->id->value);
+    }
+
+    public function testALeagueRankingNoFormIsAnsweredByTheLastFormShown(): void
+    {
+        $result = $this->handler(new InMemoryPvpRankingCatalog())(
+            new RankPokemonQuery('gengar', leagues: [League::Great]),
+        );
+
+        self::assertSame('gengar', BestForms::in($result, League::Great)->species()->id->value);
     }
 
     public function testAnUnknownIvIsDeducedFromTheCpAndRankedAsIfTyped(): void
@@ -548,7 +622,7 @@ final class RankPokemonHandlerTest extends TestCase
                 $rankings ?? new InMemoryPvpRankingCatalog([
                     League::Great->value => ['gengar' => new SpeciesRank(League::Great, 615, 1146, 73.0)],
                 ]),
-                new IvRankCalculator(new CpCalculator($multipliers), $multipliers),
+                new IvRankingCache(new IvRankCalculator(new CpCalculator($multipliers), $multipliers)),
                 new CpCalculator($multipliers),
                 new FixedMegaLevelTable(),
                 new ExclusiveMoveFinder($moves ?? new InMemoryMoveCatalog()),

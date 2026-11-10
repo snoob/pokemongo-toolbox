@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\UI\Cli\Command;
 
 use App\Application\Pvp\RankPokemon\RankPokemonHandler;
+use App\Application\Pvp\RankPokemon\RankPokemonResult;
 use App\Domain\Pokemon\Exception\AmbiguousSpecies;
 use App\Domain\Pokemon\Exception\InvalidIv;
 use App\Domain\Pokemon\Exception\SpeciesNotFound;
@@ -18,6 +19,7 @@ use App\UI\Cli\Input\FloorOption;
 use App\UI\Cli\Input\PokemonCompletion;
 use App\UI\Cli\Input\RankPokemonQueryFactory;
 use App\UI\Cli\Presenter\IvDeductionFormatter;
+use App\UI\Cli\Presenter\PvpRankGridPresenter;
 use App\UI\Cli\Presenter\PvpRankJsonPresenter;
 use App\UI\Cli\Presenter\PvpRankTextPresenter;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -41,6 +43,7 @@ final class PvpRankCommand extends Command
         private readonly RankPokemonHandler $handler,
         private readonly PvpRankTextPresenter $text,
         private readonly PvpRankJsonPresenter $json,
+        private readonly PvpRankGridPresenter $grid,
         private readonly SpeciesNameResolver $names,
         private readonly InputLocale $inputLocale,
         private readonly RankPokemonQueryFactory $queries,
@@ -62,8 +65,9 @@ final class PvpRankCommand extends Command
             )
             ->addArgument(
                 'ivs',
-                InputArgument::OPTIONAL,
-                'IVs as attack/defense/stamina, e.g. 1/15/14; "x" for one to deduce from --cp',
+                InputArgument::OPTIONAL | InputArgument::IS_ARRAY,
+                'IVs as attack/defense/stamina, e.g. 1/15/14; "x" for one to deduce from --cp.'
+                . ' Several spreads are weighed side by side',
             )
             ->addOption(
                 'league',
@@ -107,6 +111,7 @@ final class PvpRankCommand extends Command
                   <info>%command.full_name% gengar --league=great</info> a single league, megas left out
                   <info>%command.full_name% azurill --floor=best</info>  the best a Best Friend trade can give
                   <info>%command.full_name% 94 1/x/14 --cp=1432</info>   the defense deduced from the CP
+                  <info>%command.full_name% marill 0/15/15 2/14/15 4/13/14</info>  several spreads side by side
 
                 --floor takes a number from 0 to 15, or the source the Pokémon comes from:
 
@@ -121,8 +126,8 @@ final class PvpRankCommand extends Command
         $io = new SymfonyStyle($input, $output);
 
         try {
-            $query = $this->queries->from($input);
-            $result = ($this->handler)($query);
+            $queries = $this->queries->all($input);
+            $results = array_map($this->handler->__invoke(...), $queries);
         } catch (IvMismatch $e) {
             $io->error($e->getMessage());
 
@@ -155,15 +160,38 @@ final class PvpRankCommand extends Command
         // No explicit choice: let the language of the question decide the language of
         // the answer.
         $locale = JsonValue::asString($input->getOption('locale')) ?? $this->inputLocale->detect(
-            $query->identifier,
-            $result->asked,
+            $queries[0]->identifier,
+            $results[0]->asked,
         );
 
-        'json' === $input->getOption('format')
-            ? $output->writeln($this->json->present($result, $locale))
-            : $this->text->present($io, $result, $locale);
+        $this->render($input, $output, $io, $results, $locale);
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * @param non-empty-list<RankPokemonResult> $results one per spread, in the order typed
+     */
+    private function render(
+        InputInterface $input,
+        OutputInterface $output,
+        SymfonyStyle $io,
+        array $results,
+        ?string $locale,
+    ): void {
+        $single = 1 === \count($results);
+
+        if ('json' === $input->getOption('format')) {
+            $output->writeln(
+                $single ? $this->json->present($results[0], $locale) : $this->json->presentAll($results, $locale),
+            );
+
+            return;
+        }
+
+        // Several spreads only compare side by side: the full tables would repeat once
+        // per spread.
+        $single ? $this->text->present($io, $results[0], $locale) : $this->grid->present($io, $results, $locale);
     }
 
     /**

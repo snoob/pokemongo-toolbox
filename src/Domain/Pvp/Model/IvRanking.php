@@ -63,31 +63,9 @@ final readonly class IvRanking
     }
 
     /**
-     * Null for a spread under the floor: it has no place among those the floor allows.
-     */
-    public function withinFloor(IvSpread $iv, IvFloor $floor): ?RankWithinFloor
-    {
-        $position = null;
-        $total = 0;
-
-        foreach ($this->spreads as $spread) {
-            if (!$floor->allows($spread->iv)) {
-                continue;
-            }
-
-            ++$total;
-
-            if ($spread->iv->equals($iv)) {
-                $position = $total;
-            }
-        }
-
-        return null === $position ? null : new RankWithinFloor($position, $total);
-    }
-
-    /**
-     * How the spread fares against what a trade under this floor could roll; null when
-     * no spread above the floor fits under the cap. A tie in stat product does not beat
+     * How the spread fares against what a trade under this floor could roll, and where
+     * it stands among those spreads; null when no spread above the floor fits under the
+     * cap. A tie in stat product does not beat
      * it: the two are interchangeable in play.
      */
     public function tradeOdds(IvSpread $iv, IvFloor $floor): ?TradeOdds
@@ -96,6 +74,7 @@ final readonly class IvRanking
         $best = null;
         $total = 0;
         $beatenBy = 0;
+        $position = null;
 
         foreach ($this->spreads as $spread) {
             if (!$floor->allows($spread->iv)) {
@@ -108,9 +87,13 @@ final readonly class IvRanking
             if ($spread->statProduct > $statProduct) {
                 ++$beatenBy;
             }
+
+            if ($spread->iv->equals($iv)) {
+                $position = $total;
+            }
         }
 
-        return null === $best ? null : new TradeOdds($beatenBy, $total, $best);
+        return null === $best ? null : new TradeOdds($beatenBy, $total, $best, $position);
     }
 
     /** @return list<RankedSpread> */

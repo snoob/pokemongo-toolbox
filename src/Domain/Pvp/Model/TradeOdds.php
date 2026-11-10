@@ -10,6 +10,10 @@ namespace App\Domain\Pvp\Model;
  * each IV evenly from the floor to 15, so every one of them is as likely, and
  * `beatenBy / total` is the chance a trade does better. `best` is the best of them.
  *
+ * `position` is where the spread stands among them — "#3 of the 1331 spreads a Best
+ * Friend trade can roll" — as opposed to among all 4096; null for a spread under the
+ * floor, which has no place among them but can still be weighed against them.
+ *
  * Zero beaten means no trade from that source is worth making, wherever the spread came
  * from: a wild catch under the floor can be done with too.
  */
@@ -19,6 +23,7 @@ final readonly class TradeOdds
         public int $beatenBy,
         public int $total,
         public RankedSpread $best,
+        public ?int $position = null,
     ) {}
 
     public function canBeBeaten(): bool

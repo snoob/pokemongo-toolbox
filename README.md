@@ -95,6 +95,7 @@ pogo pvp ectoplasma          # French name
 pogo pvp 94                  # Pokédex number
 pogo pvp gengar 1/15/14      # with your IVs (atk/def/sta)
 pogo pvp gengar 1/x/14 --cp=1478   # an IV you don't know, deduced from the CP
+pogo pvp marill 0/15/15 5/15/14 15/15/15   # several spreads side by side
 pogo pvp "Raichu (Alolan)"   # regional form
 ```
 

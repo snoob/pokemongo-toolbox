@@ -18,40 +18,64 @@ use Symfony\Component\Console\Input\InputInterface;
  */
 final readonly class RankPokemonQueryFactory
 {
-    public function from(InputInterface $input): RankPokemonQuery
+    /**
+     * One query per spread typed, in that order; a single one without IVs. Several
+     * spreads are weighed against each other, so they share every other option.
+     *
+     * @return non-empty-list<RankPokemonQuery>
+     */
+    public function all(InputInterface $input): array
     {
         $pokemon = JsonValue::asString($input->getArgument('pokemon'));
-        $ivs = JsonValue::asString($input->getArgument('ivs'));
 
         if (null === $pokemon) {
             throw new \InvalidArgumentException('A Pokémon to rank is required.');
         }
 
-        return new RankPokemonQuery(
-            identifier: $pokemon,
-            iv: null === $ivs ? null : IvPattern::fromString($ivs),
-            leagues: LeagueOption::parse($input->getOption('league')),
-            levelCap: true === $input->getOption('best-buddy')
-                ? PokemonLevel::bestBuddyCap()
-                : PokemonLevel::regularCap(),
-            shadow: true === $input->getOption('shadow'),
-            megaLevel: $this->parseMegaLevel($input),
-            floor: FloorOption::parse($input),
-            cp: $this->parseCp(JsonValue::asString($input->getOption('cp')), $ivs),
+        $ivs = JsonValue::asStringList($input->getArgument('ivs'));
+        $leagues = LeagueOption::parse($input->getOption('league'));
+        $levelCap = true === $input->getOption('best-buddy')
+            ? PokemonLevel::bestBuddyCap()
+            : PokemonLevel::regularCap();
+        $shadow = true === $input->getOption('shadow');
+        $megaLevel = $this->parseMegaLevel($input);
+        $floor = FloorOption::parse($input);
+        $cp = $this->parseCp(JsonValue::asString($input->getOption('cp')), $ivs);
+        $patterns = [] === $ivs ? [null] : array_map(IvPattern::fromString(...), $ivs);
+
+        return array_map(
+            static fn(?IvPattern $iv): RankPokemonQuery => new RankPokemonQuery(
+                identifier: $pokemon,
+                iv: $iv,
+                leagues: $leagues,
+                levelCap: $levelCap,
+                shadow: $shadow,
+                megaLevel: $megaLevel,
+                floor: $floor,
+                cp: $cp,
+            ),
+            $patterns,
         );
     }
 
     /**
-     * The CP is checked against IVs: on its own it would say nothing about the Pokémon.
+     * The CP is checked against IVs: on its own it would say nothing about the Pokémon,
+     * and it belongs to one Pokémon, so it cannot check several spreads at once.
+     *
+     * @param list<string> $ivs
      */
-    private function parseCp(?string $value, ?string $ivs): ?Cp
+    private function parseCp(?string $value, array $ivs): ?Cp
     {
         if (null === $value) {
             return null;
         }
 
-        if (null === $ivs) {
+        if ([] === $ivs) {
             throw new \InvalidArgumentException('--cp checks IVs: give them too, with "x" for those to deduce.');
+        }
+
+        if (\count($ivs) > 1) {
+            throw new \InvalidArgumentException('--cp checks the IVs of one Pokémon: give a single spread with it.');
         }
 
         return CpOption::parse($value);

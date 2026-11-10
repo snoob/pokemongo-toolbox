@@ -8,6 +8,7 @@ app:pvp:rank gengar              # nom EN
 app:pvp:rank 94                  # n° de dex
 app:pvp:rank ectoplasma 1/15/14  # avec IVs atk/def/sta
 app:pvp:rank ectoplasma 1/x/14 --cp=1478  # IV inconnu déduit du PC
+app:pvp:rank marill 0/15/15 5/15/14 15/15/15  # plusieurs spreads côte à côte
 ```
 
 Options : `--league` (répétable : `great`, `ultra`, `master`, `mega-great`,
@@ -234,9 +235,12 @@ comme un entier, ou par un alias de source : `wild` 0, `good` 1, `great` 2, `ult
   (`IvRanking::bestFrom`) garde son rang absolu, puisque c'est ce que le plancher coûte
   (« le mieux qu'un échange Best Friend puisse donner est #180 / 4096 »).
 - Les IVs donnés gardent aussi leur rang absolu, et gagnent leur rang parmi les spreads
-  que le plancher laisse possibles (`withinFloor`, « #4 / 1331 »). Le texte ne l'affiche
+  que le plancher laisse possibles (`TradeOdds::position`, « #4 / 1331 »). Le texte ne l'affiche
   que sous un plancher non nul ; le JSON l'a toujours (`ivRankWithinFloor`, `ivFloor`),
-  à `null` pour des IVs sous le plancher.
+  à `null` pour des IVs sous le plancher. Le JSON dit aussi combien de ces spreads les
+  battent (`beatenWithinFloor`, sur `spreadsWithinFloor`), égalités de stat product
+  exclues comme dans `app:inventory:check` : zéro, plus la peine d'échanger, même pour une
+  capture sauvage sous le plancher.
 - **Le plancher 0 reste en vue.** Sous un plancher non nul, une ligne
   `0/15/15  best overall — CP …` suit celle du meilleur spread au-dessus du plancher :
   ce qu'une capture sauvage pourrait donner, pour juger si l'échange vaut la peine. Elle
@@ -255,6 +259,42 @@ Best 5, chanceux 12). `shadow` vise le raid obscur et Giovanni (6, dittobase et 
 GO Hub), pas les sbires dont le plancher est incertain : ceux-là passent par un nombre.
 Pas d'alias `purified`, à la demande de l'utilisateur.
 
+## Plusieurs IVs
+
+Plusieurs spreads donnés à la suite sont **pesés côte à côte** dans la même commande
+(décision 126) : une ligne par spread, dans l'ordre tapé, une colonne par ligue. Les
+tableaux par forme ne servent qu'à un spread : répétés pour chacun, ils ne se
+compareraient pas.
+
+```
+ Marill — floor best (5)
+ ---------- ------------------ ------------------ ...
+  IVs        Great League       Ultra League
+             Azumarill #30      Azumarill #820
+ ---------- ------------------ ------------------ ...
+  0/15/15    ★ #1  100.00 %       #1654  88.19 %
+  5/15/14      #341  97.49 %      #698  91.67 %
+  15/15/15     #2550  93.73 %   ★ #1  100.00 %
+```
+
+- **Chaque ligue répond par la forme qu'elle classe le mieux** (rang d'espèce de pvpoke,
+  `BestForms`), comme l'inventaire (décisions 94 et 127) : Spectrum plutôt qu'Ectoplasma
+  en Super si Spectrum y est mieux classé. La colonne nomme la forme et son rang d'espèce,
+  qui dit pourquoi elle l'est. Une ligue qu'aucune forme ne classe répond par la dernière
+  forme affichée, une forme finale.
+- Une cellule donne le rang des IVs, sans « / 4096 » (toute espèce en a 4096), et le % du
+  rang 1. ★ marque le meilleur des spreads donnés dans la ligue ; sous un plancher non
+  nul, une cellule verte dit qu'aucun échange ne la bat (`TradeOdds`, égalités exclues).
+- Pas de moveset, de CP où s'arrêter, ni de forme intermédiaire : un spread seul les
+  donne. Les notes se réduisent à ce qui change les chiffres : un plafond de niveau autre
+  que 50, le niveau de méga quand une méga est classée.
+- `--cp` ne vérifie qu'un Pokémon : avec plusieurs spreads, il est refusé (code 2).
+- En `--format=json`, une liste de résultats, chacun tel qu'un spread seul le donne. Tout
+  résultat JSON porte `bestForms` : la forme qui répond pour chaque ligue, par id.
+- Coût : le classement des 4096 spreads ne dépend ni des IVs ni du plancher ; il est
+  calculé une fois par forme, ligue et plafond de niveau, et réutilisé
+  (`IvRankingCache`). Plusieurs spreads coûtent à peu près autant qu'un seul.
+
 ## Tests attendus
 
 - CP connus de référence (ex. : Ectoplasma 15/15/15 niv. 40) → valeurs exactes ;
@@ -262,4 +302,8 @@ Pas d'alias `purified`, à la demande de l'utilisateur.
 - résolution des trois formes d'identifiant vers la même espèce ;
 - complétion : les noms dont la forme repliée commence par le texte tapé, quelle que soit
   la casse, toutes formes et les deux langues ; rien pour un texte vide ;
-- les 4096 combos produisent 4096 rangs sans trou ni doublon de position.
+- les 4096 combos produisent 4096 rangs sans trou ni doublon de position ;
+- plusieurs IVs : une ligne chacun dans l'ordre tapé, chaque ligue répondue par la forme
+  qu'elle classe le mieux, ★ sur le meilleur de chaque ligue, vert sous un plancher pour
+  un spread qu'aucun échange ne bat, `--cp` refusé ;
+- un spread sauvage meilleur que tout échange n'est battu par aucun.

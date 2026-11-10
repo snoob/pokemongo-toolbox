@@ -19,7 +19,6 @@ use App\Domain\Pvp\Port\MegaLevelTable;
 use App\Domain\Pvp\Port\PvpRankingCatalog;
 use App\Domain\Pvp\Service\CpCalculator;
 use App\Domain\Pvp\Service\ExclusiveMoveFinder;
-use App\Domain\Pvp\Service\IvRankCalculator;
 
 /**
  * Ranks one form of the family league by league, and says how far to power up the form
@@ -29,7 +28,7 @@ final readonly class EvolutionRanker
 {
     public function __construct(
         private PvpRankingCatalog $rankings,
-        private IvRankCalculator $ivRanker,
+        private IvRankingCache $ivRankings,
         private CpCalculator $cp,
         private MegaLevelTable $megaLevels,
         private ExclusiveMoveFinder $exclusiveMoves,
@@ -51,7 +50,7 @@ final readonly class EvolutionRanker
 
         foreach ($leagues as $league) {
             $spread = null;
-            $withinFloor = null;
+            $tradeOdds = null;
             $best = null;
             $wildBest = null;
             $ineligible = false;
@@ -60,11 +59,11 @@ final readonly class EvolutionRanker
                 // Ranking every spread is what makes both answers available: where the
                 // given IVs land, and which spread to hunt for in that league. Both keep
                 // their place among all 4096; the floor only narrows what can be hunted.
-                $ranking = $this->ivRanker->rank($species->baseStats, $league, $levelCap);
+                $ranking = $this->ivRankings->rank($species, $league, $levelCap);
                 $best = $ranking->bestFrom($floor);
                 $wildBest = $floor->restricts() ? $ranking->best() : null;
                 $spread = null === $iv ? null : $ranking->for($iv);
-                $withinFloor = null === $iv ? null : $ranking->withinFloor($iv, $floor);
+                $tradeOdds = null === $iv ? null : $ranking->tradeOdds($iv, $floor);
             } catch (SpeciesIneligibleForLeague) {
                 $ineligible = true;
             }
@@ -78,8 +77,8 @@ final readonly class EvolutionRanker
                 bestPowerUpTo: $this->powerUpTo($path, $league, $best, $megaLevel),
                 // A floor can also leave out every spread that fits under the cap.
                 ineligible: $ineligible || null === $best,
-                withinFloor: $withinFloor,
                 wildBest: $wildBest,
+                tradeOdds: $tradeOdds,
             );
         }
 

@@ -84,10 +84,10 @@ final readonly class IvCellFormatter
 
     private function withinFloor(LeagueOutcome $outcome, IvFloor $floor): string
     {
-        $rank = $outcome->withinFloor;
+        $odds = $outcome->tradeOdds;
 
-        return $floor->restricts() && null !== $rank
-            ? \sprintf(' · #%d / %d above floor %d', $rank->position, $rank->total, $floor->minimum)
+        return $floor->restricts() && null !== $odds?->position
+            ? \sprintf(' · #%d / %d above floor %d', $odds->position, $odds->total, $floor->minimum)
             : '';
     }
 

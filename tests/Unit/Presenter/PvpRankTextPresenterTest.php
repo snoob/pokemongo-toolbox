@@ -23,8 +23,8 @@ use App\Domain\Pvp\Model\Moveset;
 use App\Domain\Pvp\Model\PokemonLevel;
 use App\Domain\Pvp\Model\PowerUpTarget;
 use App\Domain\Pvp\Model\RankedSpread;
-use App\Domain\Pvp\Model\RankWithinFloor;
 use App\Domain\Pvp\Model\SpeciesRank;
+use App\Domain\Pvp\Model\TradeOdds;
 use App\Infrastructure\Naming\MoveNameResolver;
 use App\Infrastructure\Naming\SpeciesNameResolver;
 use App\Tests\Fake\FixtureTranslator;
@@ -100,7 +100,7 @@ final class PvpRankTextPresenterTest extends TestCase
             null,
             $this->spread(new IvSpread(5, 15, 14), 131),
             $this->spread(new IvSpread(5, 13, 13), 37),
-            withinFloor: new RankWithinFloor(3, 1331),
+            tradeOdds: new TradeOdds(2, 1331, $this->spread(new IvSpread(5, 13, 13), 37), 3),
         );
         $output = $this->renderOutcome(new IvSpread(5, 15, 14), $outcome, floor: IvFloor::fromString('best'));
 
@@ -116,7 +116,7 @@ final class PvpRankTextPresenterTest extends TestCase
             null,
             $this->spread(new IvSpread(5, 15, 14), 131),
             $this->spread(new IvSpread(5, 13, 13), 37),
-            withinFloor: new RankWithinFloor(3, 1331),
+            tradeOdds: new TradeOdds(2, 1331, $this->spread(new IvSpread(5, 13, 13), 37), 3),
             wildBest: $this->spread(new IvSpread(0, 13, 13), 1),
         );
         $output = $this->renderOutcome(new IvSpread(5, 15, 14), $outcome, floor: IvFloor::fromString('best'));
@@ -164,7 +164,7 @@ final class PvpRankTextPresenterTest extends TestCase
             null,
             $this->spread($best, 37),
             $this->spread($best, 37),
-            withinFloor: new RankWithinFloor(1, 1331),
+            tradeOdds: new TradeOdds(0, 1331, $this->spread($best, 37), 1),
         );
         $output = $this->renderOutcome($best, $outcome, decorated: true, floor: IvFloor::fromString('5'));
 

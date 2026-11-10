@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\UI\Cli\Presenter;
 
+use App\Application\Pvp\RankPokemon\BestForms;
 use App\Application\Pvp\RankPokemon\EvolutionRanking;
 use App\Application\Pvp\RankPokemon\LeagueOutcome;
 use App\Application\Pvp\RankPokemon\RankPokemonResult;
@@ -20,34 +21,62 @@ final readonly class PvpRankJsonPresenter
         private SpeciesNameResolver $names,
     ) {}
 
+    private const int FLAGS = \JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES;
+
     public function present(RankPokemonResult $result, ?string $locale = null): string
     {
+        return json_encode($this->result($result, $locale), \JSON_THROW_ON_ERROR | self::FLAGS);
+    }
+
+    /**
+     * Several IVs of one species: a list of results, each as a single one would be.
+     *
+     * @param list<RankPokemonResult> $results
+     */
+    public function presentAll(array $results, ?string $locale = null): string
+    {
         return json_encode(
-            [
-                'species' => $this->species($result->asked, $locale),
-                'guessedFrom' => $result->guessedFrom,
-                'iv' => null === $result->iv ? null : (string) $result->iv,
-                'deduction' => null === $result->deduction
-                    ? null
-                    : [
-                        'cp' => $result->deduction->cp->value,
-                        'levels' => array_map(
-                            static fn(PokemonLevel $level): float => $level->value,
-                            $result->deduction->levels,
-                        ),
-                        'guessed' => $result->deduction->guessed,
-                    ],
-                'ivFloor' => ['name' => $result->floor->name, 'minimum' => $result->floor->minimum],
-                'levelCap' => $result->levelCap->value,
-                'megaLevel' => $result->megaLevel?->value,
-                'evolutions' => array_map(
-                    /** @return array<string, mixed> */
-                    fn(EvolutionRanking $ranking): array => $this->evolution($ranking, $locale),
-                    $result->evolutions,
-                ),
-            ],
-            \JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR,
+            array_map(
+                /** @return array<string, mixed> */
+                fn(RankPokemonResult $result): array => $this->result($result, $locale),
+                $results,
+            ),
+            \JSON_THROW_ON_ERROR | self::FLAGS,
         );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function result(RankPokemonResult $result, ?string $locale): array
+    {
+        return [
+            'species' => $this->species($result->asked, $locale),
+            'guessedFrom' => $result->guessedFrom,
+            'iv' => null === $result->iv ? null : (string) $result->iv,
+            'deduction' => null === $result->deduction
+                ? null
+                : [
+                    'cp' => $result->deduction->cp->value,
+                    'levels' => array_map(
+                        static fn(PokemonLevel $level): float => $level->value,
+                        $result->deduction->levels,
+                    ),
+                    'guessed' => $result->deduction->guessed,
+                ],
+            'ivFloor' => ['name' => $result->floor->name, 'minimum' => $result->floor->minimum],
+            'levelCap' => $result->levelCap->value,
+            'megaLevel' => $result->megaLevel?->value,
+            'bestForms' => array_map(
+                static fn(EvolutionRanking $ranking): string => $ranking->species()->id->value,
+                BestForms::of($result),
+            ),
+            'evolutions' => array_map(
+                /** @return array<string, mixed> */
+                fn(EvolutionRanking $ranking): array => $this->evolution($ranking, $locale),
+                $result->evolutions,
+            ),
+        ];
     }
 
     /**
@@ -102,9 +131,11 @@ final readonly class PvpRankJsonPresenter
                 ],
             'ineligible' => $outcome->ineligible,
             'ivRank' => $this->spread($spread),
-            'ivRankWithinFloor' => null === $outcome->withinFloor
+            'ivRankWithinFloor' => null === $outcome->tradeOdds?->position
                 ? null
-                : ['position' => $outcome->withinFloor->position, 'total' => $outcome->withinFloor->total],
+                : ['position' => $outcome->tradeOdds->position, 'total' => $outcome->tradeOdds->total],
+            'beatenWithinFloor' => $outcome->tradeOdds?->beatenBy,
+            'spreadsWithinFloor' => $outcome->tradeOdds?->total,
             'bestIv' => $this->spread($outcome->best),
             'bestIvWithoutFloor' => $this->spread($outcome->wildBest ?? $outcome->best),
             'powerUpTo' => $this->target($outcome->powerUpTo),
