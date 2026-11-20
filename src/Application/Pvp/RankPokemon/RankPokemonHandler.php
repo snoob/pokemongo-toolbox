@@ -53,7 +53,7 @@ final readonly class RankPokemonHandler
             $rankings[] = $this->rank(new EvolutionPath([$asked]), $leagues, $iv, $query);
         }
 
-        $megaLevel = $this->ranksAMega($rankings) ? $query->effectiveMegaLevel() : null;
+        $megaLevel = EvolutionRanking::includeAMega($rankings) ? $query->effectiveMegaLevel() : null;
 
         return new RankPokemonResult(
             $asked,
@@ -64,7 +64,7 @@ final readonly class RankPokemonHandler
             $megaLevel,
             null === $megaLevel ? null : $this->megaLevels->effectsAt($megaLevel),
             $match->guessed ? $query->identifier : null,
-            $reading->deduction,
+            null === $reading->deduction ? null : new CpReading($reading->deduction),
         );
     }
 
@@ -73,14 +73,7 @@ final readonly class RankPokemonHandler
      */
     private function rank(EvolutionPath $path, array $leagues, ?IvSpread $iv, RankPokemonQuery $query): EvolutionRanking
     {
-        return $this->ranker->rank(
-            $path,
-            $leagues,
-            $iv,
-            $query->effectiveFloor(),
-            $query->effectiveLevelCap(),
-            $query->effectiveMegaLevel(),
-        );
+        return $this->ranker->rank($path, $leagues, $iv, $query->effectiveFloor(), $query->effectiveLevelCap());
     }
 
     /**
@@ -101,20 +94,6 @@ final readonly class RankPokemonHandler
 
         foreach ($paths as $other) {
             if ($path->leadsTo($other) && !$other->last()->isMega()) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * @param list<EvolutionRanking> $rankings
-     */
-    private function ranksAMega(array $rankings): bool
-    {
-        foreach ($rankings as $ranking) {
-            if ($ranking->species()->isMega()) {
                 return true;
             }
         }

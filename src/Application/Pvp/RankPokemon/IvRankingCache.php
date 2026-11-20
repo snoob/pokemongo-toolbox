@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Pvp\RankPokemon;
 
+use App\Domain\Pokemon\Model\IvSpread;
 use App\Domain\Pokemon\Model\Species;
 use App\Domain\Pvp\Exception\SpeciesIneligibleForLeague;
 use App\Domain\Pvp\Model\IvRanking;
@@ -39,6 +40,19 @@ final class IvRankingCache
         $ranking = $this->rankings[$key];
 
         return false === $ranking ? throw new SpeciesIneligibleForLeague($league) : $ranking;
+    }
+
+    /**
+     * The highest level at which that spread of the form fits under the cap; null when
+     * the form fits at no level.
+     */
+    public function levelUnderCap(Species $species, IvSpread $iv, League $league, PokemonLevel $levelCap): ?PokemonLevel
+    {
+        try {
+            return $this->rank($species, $league, $levelCap)->for($iv)->level;
+        } catch (SpeciesIneligibleForLeague) {
+            return null;
+        }
     }
 
     private function rankOrFalse(Species $species, League $league, PokemonLevel $levelCap): IvRanking|false

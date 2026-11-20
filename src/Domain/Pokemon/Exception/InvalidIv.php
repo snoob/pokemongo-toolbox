@@ -36,6 +36,9 @@ final class InvalidIv extends \InvalidArgumentException
 
     public static function unknownWithoutCp(IvPattern $pattern): self
     {
-        return new self(\sprintf('IVs %s leave some unknown; give the CP (--cp) to deduce them.', $pattern));
+        return new self(\sprintf(
+            'IVs %s leave some unknown; type the CP after them to deduce them, e.g. 1/x/14@1478.',
+            $pattern,
+        ));
     }
 }

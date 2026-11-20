@@ -34,13 +34,33 @@ final class RankPokemonQueryFactoryTest extends TestCase
         self::assertNull($queries[0]->iv);
     }
 
-    public function testACpCannotCheckSeveralSpreads(): void
+    public function testEachSpreadCarriesTheCpTypedAfterIt(): void
+    {
+        $queries = $this->queries(['ivs' => ['0/15/15@342', '5/x/14@410', '15/15/15']]);
+
+        self::assertSame(342, $queries[0]->cp?->value);
+        self::assertEquals(new IvPattern(5, null, 14), ($queries[1] ?? null)?->iv);
+        self::assertSame(410, ($queries[1] ?? null)?->cp?->value);
+        self::assertNull(($queries[2] ?? null)?->cp, 'a spread without "@" has no CP');
+    }
+
+    public function testACpWithoutIvsIsRefused(): void
     {
         try {
-            $this->queries(['ivs' => ['0/15/15', '5/15/14'], '--cp' => '500']);
-            self::fail('a CP with several spreads must be refused');
+            $this->queries(['ivs' => ['@1478']]);
+            self::fail('it must be refused');
         } catch (\InvalidArgumentException $e) {
-            self::assertStringContainsString('give a single spread', $e->getMessage());
+            self::assertStringContainsString('type them before it', $e->getMessage());
+        }
+    }
+
+    public function testACpThatIsNoNumberIsRefused(): void
+    {
+        try {
+            $this->queries(['ivs' => ['1/15/14@abc']]);
+            self::fail('it must be refused');
+        } catch (\InvalidArgumentException $e) {
+            self::assertStringContainsString('Cannot read a CP from "abc"', $e->getMessage());
         }
     }
 
@@ -57,8 +77,7 @@ final class RankPokemonQueryFactoryTest extends TestCase
             ->addArgument('ivs', InputArgument::OPTIONAL | InputArgument::IS_ARRAY)
             ->addOption('league', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY)
             ->addOption('shadow', null, InputOption::VALUE_NONE)
-            ->addOption('best-buddy', null, InputOption::VALUE_NONE)
-            ->addOption('cp', null, InputOption::VALUE_REQUIRED);
+            ->addOption('best-buddy', null, InputOption::VALUE_NONE);
 
         for ($level = 1; $level <= 4; ++$level) {
             $command->addOption('mega' . $level, null, InputOption::VALUE_NONE);

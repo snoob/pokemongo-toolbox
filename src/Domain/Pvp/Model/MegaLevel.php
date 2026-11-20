@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace App\Domain\Pvp\Model;
 
 /**
- * How far a Mega Evolution has been levelled up. Only the top level changes anything
- * a PvP player cares about: the mega then fights as if it were a couple of Pokémon
- * levels higher, so the CP to stop at before evolving drops.
+ * How far a Mega Evolution has been levelled up. In PvP it only lifts the power of the
+ * mega-exclusive Charged Attack; the CP boost of the top level never reaches a battle.
  */
 final readonly class MegaLevel
 {

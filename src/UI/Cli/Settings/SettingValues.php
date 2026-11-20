@@ -6,7 +6,6 @@ namespace App\UI\Cli\Settings;
 
 use App\Domain\Inventory\Model\Account;
 use App\Domain\Pokemon\Model\IvFloor;
-use App\UI\Cli\Input\CpOption;
 use App\UI\Cli\Input\LeagueOption;
 use Symfony\Component\Console\Input\InputOption;
 
@@ -34,7 +33,6 @@ final readonly class SettingValues
                 'account' => new Account($value),
                 'floor' => IvFloor::fromString($value),
                 'league' => LeagueOption::parse([$value]),
-                'cp' => CpOption::parse($value),
                 'format' => self::oneOf($option, $value, self::FORMATS),
                 'locale' => self::oneOf($option, $value, self::LOCALES),
                 default => null,

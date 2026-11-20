@@ -94,10 +94,20 @@ pogo pvp gengar              # English name
 pogo pvp ectoplasma          # French name
 pogo pvp 94                  # Pokédex number
 pogo pvp gengar 1/15/14      # with your IVs (atk/def/sta)
-pogo pvp gengar 1/x/14 --cp=1478   # an IV you don't know, deduced from the CP
+pogo pvp gengar 1/x/14@1478  # the CP shown in the game after @: an IV you don't know, deduced
 pogo pvp marill 0/15/15 5/15/14 15/15/15   # several spreads side by side
+pogo pvp marill 0/15/15@187 5/15/14@410    # each checked by its own CP
 pogo pvp "Raichu (Alolan)"   # regional form
 ```
+
+**The CP after `@`** is the one the game shows for the Pokémon in hand. It refuses IVs
+that cannot give it, deduces those typed `x` (listing the candidates when several spreads
+fit), and gives the level: leagues the Pokémon is already powered up past are greyed.
+With several spreads each carries its own CP, and the grid shows it with the level next
+to the IVs; a spread its CP refuses keeps its row with the reason, the others are still
+weighed, and the run exits with code 2. A low-CP form like Marill gives the same CP to
+many neighbouring spreads, so the check catches most misreads on strong forms but few on
+weak ones.
 
 ### Options
 
@@ -107,7 +117,6 @@ pogo pvp "Raichu (Alolan)"   # regional form
 | `--shadow` | Shadow form — its evolutions are shadows too, and it has no mega |
 | `--mega1` … `--mega4` | The Mega Level megas are ranked at (default 3). Only level 4 changes the CP. |
 | `--floor` | Lowest IV the Pokémon can have: a number, or where it comes from — `wild` (default), `weather`, `good`, `great`, `ultra`, `best` (friend trades), `shadow`, `giovanni`, `raid`, `egg`, `research`, `lucky` |
-| `--cp` | CP shown in the game. Refuses IVs that cannot give it, and deduces those typed `x`; lists the candidates when several spreads fit. |
 | `-b, --best-buddy` | Allow level 51 |
 | `--locale` | `fr` or `en` for species and move names. Defaults to the language you typed. |
 | `-f, --format` | `text` (default) or `json` |
@@ -145,7 +154,7 @@ Gallade (Mega, level 3) — #475
 ```
 
 The **Ralts CP** column — named after the form you typed — answers "how far do I power
-this up?". Evolving and Mega Evolving keep the IVs and the level, so the number the game
+this up?". Evolving keeps the IVs and the level, so the number the game
 shows while powering up is the CP of the form in hand at the level the evolved one is
 ranked at.
 
@@ -153,26 +162,22 @@ A mega is barred from the standard leagues, so it is ranked in the **Mega Editio
 which the rest of the family may enter too. A shadow evolves into shadows and has no mega:
 it would have to be purified first, which rerolls its IVs.
 
-Typing a final form still brings its mega:
+A mega registers as its normal form and is only scaled down to the cap once it Mega
+Evolves in battle, IVs untouched. So the CP to stop at is the one of the standard league:
+the Altaria must fit under 1500 CP, then its mega is brought down to 1500:
 
 ```
-$ pogo pvp altaria 0/8/15
+$ pogo pvp altaria 0/8/15 --floor=0 -l great -l mega-great
 …
-  League               Species rank                                IVs                                                     Altaria CP
- -------------------- ------------------------------------------- ------------------------------------------------------- --------------------------
-  Mega Great League    #261 / 1210  (score 81.2)                   0/8/15  #1 / 4096 — 100.00 % — CP 1500 at level 18      916 CP (lvl 18) +64 %
-                       Dragon Breath → Moonblast* / Flamethrower
-  Mega Ultra League    #101 / 912  (score 85.9)                    0/8/15  #733 / 4096 — 97.00 % — CP 2459 at level 29.5   1502 CP (lvl 29.5) +64 %
-                       Dragon Breath → Moonblast* / Flamethrower   0/15/15  best — CP 2497 at level 29.5                   1527 CP (lvl 29.5) +64 %
-  Mega Master League   #128 / 470  (score 63.4)                    0/8/15  #1745 / 4096 — 90.86 % — CP 3299                —
-                       Dragon Breath → Moonblast* / Sky Attack     15/15/15  best — CP 3576
+Altaria (Mega, level 3) — #334
+  League              Species rank                                IVs                                                    Altaria CP
+ ------------------- ------------------------------------------- ------------------------------------------------------ ------------------
+  Mega Great League   #260 / 1212  (score 80.5)                   0/8/15  #1 / 4096 — 100.00 % — CP 1500 at level 18    1476 CP (lvl 29)
+                      Dragon Breath → Moonblast* / Flamethrower
 
- Altaria CP = what to power Altaria up to before evolving, and what Mega Evolving adds at that level.
+ Altaria CP = what to power Altaria up to before evolving.
+ Mega level 3: 3-day cooldown.
 ```
-
-One step from its mega, the percentage beside the CP is what Mega Evolving adds at that
-level — it is given per row because it shifts with the IVs, from +58 % on a 15/15/15
-Altaria to +64 % on a 0/8/15 one.
 
 ### IV floor: the best you can actually get
 
@@ -240,7 +245,7 @@ computed per area some 10 to 20 kilometres across.
 
 ```bash
 pogo inventory:add minidraco great 0/15/15
-pogo inventory:add minidraco great 6 --cp=815   # by its rank; refused if the Dragonair busts 1500
+pogo inventory:add minidraco great 6@815   # by its rank, CP after @; refused if the Dragonair busts 1500
 pogo inventory:add gengar great 2/14/15 --shadow
 pogo inventory                          # every league, best first (= inventory:list)
 pogo inventory:list -l great --format=json
@@ -282,8 +287,9 @@ lists the accounts you keep Pokémon for, to pick one with the arrows.
 form the league ranks best, at level 50, the rank `inventory:list` shows (Dragonair's
 table in `pvp`, without `--best-buddy`, for a Dratini kept for the Great League). Only
 the IVs are saved. No `#` in front: the shell would take the rest of the line for a
-comment. `--cp`, the CP shown in the game, refuses a Pokémon already powered up past what
-its league allows once evolved, and a CP that no level gives with those IVs. To deduce
+comment. The CP shown in the game, typed after `@` (`0/15/15@815`, `6@815`), refuses a
+Pokémon already powered up past what its league allows once evolved, and a CP that no
+level gives with those IVs. To deduce
 IVs from the CP or weigh a floor, use `pvp`.
 
 Each account is a JSON file under `~/.local/share/pokemongo-toolbox/inventory/<account>.json`
@@ -336,7 +342,7 @@ They are kept in `~/.config/pokemongo-toolbox/settings.json` (or `$XDG_CONFIG_HO
 
 What you type always wins over a setting. A repeatable option takes a list, an empty
 value counts as unset. Flags (`--shadow`, `--best-buddy`…) cannot be set: there would be no
-way to turn them off on the command line. Nor can `--format` and `--cp`, which belong to
+way to turn them off on the command line. Nor can `--format`, which belongs to
 one run. The wizard refuses a value the command would
 refuse, `settings` flags those edited by hand (`pvp.floor bestie`, `pvp.league hyper`),
 and every command names the settings it took on a grey line of its own — only those of

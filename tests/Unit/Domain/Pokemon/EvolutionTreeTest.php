@@ -87,22 +87,6 @@ final class EvolutionTreeTest extends TestCase
         self::assertSame(['wyrdeer_parent'], $this->walk('wyrdeer_parent'));
     }
 
-    public function testOnlyAFormOneStepFromItsMegaMeasuresTheMegaGain(): void
-    {
-        $fromKirlia = $this->tree()->from($this->catalog()->find(new SpeciesId('kirlia')) ?? self::fail());
-        $fromGardevoir = $this->tree()->from($this->catalog()->find(new SpeciesId('gardevoir')) ?? self::fail());
-
-        self::assertSame(
-            [false, false, false, false, false],
-            array_map(static fn(EvolutionPath $path): bool => $path->isMegaEvolution(), $fromKirlia),
-            'from Kirlia the gain would mostly measure the ordinary evolution',
-        );
-        self::assertSame(
-            [false, true],
-            array_map(static fn(EvolutionPath $path): bool => $path->isMegaEvolution(), $fromGardevoir),
-        );
-    }
-
     public function testAPathLeadsToTheOnesItIsTheStartOf(): void
     {
         [$ralts, $kirlia, $gardevoir] = array_map(

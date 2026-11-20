@@ -12,6 +12,9 @@ use App\Application\Pvp\RankPokemon\IvReader;
 use App\Application\Pvp\RankPokemon\LeagueOutcome;
 use App\Application\Pvp\RankPokemon\RankPokemonHandler;
 use App\Application\Pvp\RankPokemon\RankPokemonQuery;
+use App\Application\Pvp\RankPokemon\RankPokemonResult;
+use App\Application\Pvp\RankPokemon\RefusedSpread;
+use App\Application\Pvp\RankPokemon\SpreadsRanker;
 use App\Domain\Pokemon\Exception\InvalidIv;
 use App\Domain\Pokemon\Model\BaseStats;
 use App\Domain\Pokemon\Model\DexNumber;
@@ -29,7 +32,7 @@ use App\Domain\Pvp\Model\Cp;
 use App\Domain\Pvp\Model\League;
 use App\Domain\Pvp\Model\MegaLevel;
 use App\Domain\Pvp\Model\Moveset;
-use App\Domain\Pvp\Model\PowerUpTarget;
+use App\Domain\Pvp\Model\RankedSpread;
 use App\Domain\Pvp\Model\SpeciesRank;
 use App\Domain\Pvp\Service\CpCalculator;
 use App\Domain\Pvp\Service\ExclusiveMoveFinder;
@@ -235,8 +238,52 @@ final class RankPokemonHandlerTest extends TestCase
         );
 
         self::assertSame('1/15/14', (string) $result->iv);
-        self::assertTrue($result->deduction?->guessed);
+        self::assertTrue($result->cpReading?->deduction->guessed);
         self::assertSame(131, $result->rankingOf('gengar')?->outcomeFor(League::Great)?->spread?->position);
+    }
+
+    /**
+     * Evolving keeps the level: a Haunter at level 25 can still fight as itself in both
+     * leagues, and as a Gengar in the Ultra League, but not as a Gengar in the Great
+     * League, which asks it to stop at level 19. The league stays, marked.
+     */
+    public function testALeagueTheCpPutsThePokemonPastIsMarked(): void
+    {
+        $result = $this->haunterAt(1315, [League::Great, League::Ultra]);
+
+        self::assertSame([], $this->outOfReach($result, 'haunter'));
+        self::assertSame(['great', 'ultra'], $this->leagues($result->rankingOf('gengar')));
+        self::assertSame(['great'], $this->outOfReach($result, 'gengar'));
+    }
+
+    public function testAFormWithNoLeagueLeftStaysRanked(): void
+    {
+        $result = $this->haunterAt(2081, [League::Great]);
+
+        self::assertSame(['haunter', 'gengar'], $this->ids($result->evolutions));
+        self::assertSame(['great'], $this->outOfReach($result, 'gengar'));
+    }
+
+    /**
+     * A mega registers as the form it Mega Evolves from: past that form's level, the Mega
+     * Edition is out of reach too.
+     */
+    public function testAMegaIsPastItsLeagueWhenTheFormItMegaEvolvesFromIs(): void
+    {
+        $result = $this->haunterAt(2081, [League::Great, League::MegaGreat]);
+
+        self::assertSame(['great', 'mega-great'], $this->outOfReach($result, 'gengar'));
+        self::assertSame(['mega-great'], $this->outOfReach($result, 'gengar_mega'));
+    }
+
+    public function testAPokemonExactlyAtTheLevelToStopAtKeepsTheLeague(): void
+    {
+        // 1/15/14 Gengar at level 19 shows CP 1478: the very level the Great League asks.
+        $result = $this->handler()(
+            new RankPokemonQuery('gengar', new IvPattern(1, 15, 14), [League::Great], cp: new Cp(1478)),
+        );
+
+        self::assertSame([], $this->outOfReach($result, 'gengar'));
     }
 
     public function testTypedIvsTheCpContradictsAreRefused(): void
@@ -246,11 +293,34 @@ final class RankPokemonHandlerTest extends TestCase
         $this->handler()(new RankPokemonQuery('gengar', new IvPattern(1, 14, 14), cp: new Cp(1478)));
     }
 
+    public function testAmongSeveralSpreadsACpRefusesOnlyItsOwn(): void
+    {
+        $spreads = (new SpreadsRanker($this->handler()))([
+            new RankPokemonQuery('gengar', new IvPattern(1, 14, 14), [League::Great], cp: new Cp(1478)),
+            new RankPokemonQuery('gengar', new IvPattern(1, 15, 14), [League::Great], cp: new Cp(1478)),
+        ]);
+
+        $refused = $spreads->refused();
+        self::assertCount(1, $refused);
+        self::assertSame('1/14/14@1478', ($refused[0] ?? self::fail('one spread is refused'))->typed());
+        self::assertSame('1/15/14', (string) ($spreads->results()[0] ?? self::fail('the other spread is ranked'))->iv);
+        self::assertInstanceOf(RefusedSpread::class, $spreads->rows[0], 'refused where it was typed');
+    }
+
+    public function testASpreadAloneIsRefusedOutright(): void
+    {
+        $this->expectException(IvMismatch::class);
+
+        (new SpreadsRanker($this->handler()))([
+            new RankPokemonQuery('gengar', new IvPattern(1, 14, 14), [League::Great], cp: new Cp(1478)),
+        ]);
+    }
+
     public function testTypedIvsTheCpConfirmsAreNotCalledAGuess(): void
     {
         $result = $this->handler()(new RankPokemonQuery('gengar', new IvPattern(1, 15, 14), cp: new Cp(1478)));
 
-        self::assertFalse($result->deduction?->guessed);
+        self::assertFalse($result->cpReading?->deduction->guessed);
     }
 
     public function testAnUnknownIvWithoutACpIsRefused(): void
@@ -397,7 +467,6 @@ final class RankPokemonHandlerTest extends TestCase
         self::assertNotNull($outcome->powerUpTo);
         self::assertSame($outcome->spread->level->value, $outcome->powerUpTo->level->value, 'evolving keeps the level');
         self::assertLessThan($outcome->spread->cp->value, $outcome->powerUpTo->cp->value);
-        self::assertNull($outcome->powerUpTo->megaGainPercent, 'a gain is only told one step from a mega');
     }
 
     public function testTheFormInHandHasNothingToPowerUpTowards(): void
@@ -412,60 +481,45 @@ final class RankPokemonHandlerTest extends TestCase
         self::assertNull($outcome?->bestPowerUpTo);
     }
 
-    public function testAMegaReportsTheCpBeforeMegaEvolvingAndWhatItAdds(): void
+    /**
+     * A mega registers as the form it Mega Evolves from, and is only scaled down to the
+     * cap once evolved in battle: the CP to stop at is the one of the standard league.
+     */
+    public function testAMegaStopsWhereTheFormItMegaEvolvesFromDoes(): void
     {
-        $outcome = $this->outcome(
-            new RankPokemonQuery('gengar', new IvPattern(0, 15, 15), [League::MegaGreat]),
-            'gengar_mega',
-            League::MegaGreat,
-        );
+        foreach (['gengar', 'gastly'] as $inHand) {
+            $result = $this->handler()(
+                new RankPokemonQuery($inHand, new IvPattern(0, 15, 15), [League::Great, League::MegaGreat]),
+            );
+            $standard = $result->rankingOf('gengar')?->outcomeFor(League::Great);
+            $mega = $result->rankingOf('gengar_mega')?->outcomeFor(League::MegaGreat);
 
-        self::assertNotNull($outcome?->powerUpTo);
-        self::assertLessThan(1500, $outcome->powerUpTo->cp->value, 'the base form reads less than the capped mega');
-        self::assertGreaterThan(0, $outcome->powerUpTo->megaGainPercent);
+            self::assertNotNull($mega?->powerUpTo, $inHand);
+            self::assertSame(
+                $standard?->powerUpTo->cp->value ?? $standard?->spread?->cp->value,
+                $mega->powerUpTo->cp->value,
+                $inHand,
+            );
+            self::assertSame(
+                $standard?->powerUpTo->level->value ?? $standard?->spread?->level->value,
+                $mega->powerUpTo->level->value,
+                $inHand,
+            );
+        }
     }
 
     /**
-     * From two evolutions back, a gain would mostly measure the ordinary evolutions; the
-     * figure to stop at is still the one of the form in hand.
+     * The CP boost of the last Mega Level never reaches a battle: the IV rank of the
+     * mega is the same at every level.
      */
-    public function testAMegaReachedFromFurtherBackHasATargetButNoGain(): void
+    public function testTheMegaLevelLeavesTheMegasRankUntouched(): void
     {
-        $outcome = $this->outcome(
-            new RankPokemonQuery('gastly', new IvPattern(0, 15, 15), [League::MegaGreat]),
-            'gengar_mega',
-            League::MegaGreat,
-        );
-
-        self::assertNotNull($outcome?->powerUpTo);
-        self::assertNull($outcome->powerUpTo->megaGainPercent);
-    }
-
-    /**
-     * Only the last Mega Level carries a CP boost: the mega then fights two Pokémon
-     * levels above where it sits, so the form to power up stops that much lower.
-     */
-    public function testTheLastMegaLevelLowersTheCpToStopAt(): void
-    {
-        $atThree = $this->megaTarget(MegaLevel::default());
-        $atFour = $this->megaTarget(new MegaLevel(4));
+        $atThree = $this->megaSpread(MegaLevel::default());
+        $atFour = $this->megaSpread(new MegaLevel(4));
 
         self::assertNotNull($atThree);
-        self::assertNotNull($atFour);
-        self::assertSame($atThree->level->value - 2.0, $atFour->level->value);
-        self::assertLessThan($atThree->cp->value, $atFour->cp->value);
-    }
-
-    /**
-     * The progression is binary, not gradual: nothing touches the CP before the last
-     * level, so levels 1 to 3 are interchangeable for a PvP build.
-     */
-    public function testEveryLevelBelowTheLastGivesTheSameCpTarget(): void
-    {
-        $targets = array_map(fn(int $level): ?int => $this->megaTarget(new MegaLevel($level))?->cp->value, [1, 2, 3]);
-
-        self::assertCount(1, array_unique($targets), 'levels 1 to 3 grant no CP boost at all');
-        self::assertNotNull($targets[0]);
+        self::assertSame($atThree->position, $atFour?->position);
+        self::assertSame($atThree->level->value, $atFour->level->value);
     }
 
     public function testTheResultCarriesWhatTheChosenLevelGrants(): void
@@ -476,7 +530,6 @@ final class RankPokemonHandlerTest extends TestCase
 
         self::assertNotNull($result->megaLevelEffects);
         self::assertSame(4, $result->megaLevel?->value);
-        self::assertSame(2, $result->megaLevelEffects->additionalLevels);
         self::assertSame(1, $result->megaLevelEffects->cooldownDays, 'the last level recharges daily');
     }
 
@@ -518,34 +571,6 @@ final class RankPokemonHandlerTest extends TestCase
     }
 
     /**
-     * The gain shifts with the IVs: base and mega forms have different base stats, so the
-     * same IVs weigh differently on each. One figure per species would be wrong.
-     */
-    public function testTheMegaCpGainIsMeasuredForTheGivenIvs(): void
-    {
-        $lowAttack = $this->megaTarget(MegaLevel::default(), new IvSpread(0, 15, 15))?->megaGainPercent;
-        $perfect = $this->megaTarget(MegaLevel::default(), new IvSpread(15, 15, 15))?->megaGainPercent;
-
-        self::assertGreaterThan(0, $perfect);
-        self::assertNotSame($perfect, $lowAttack, 'the gain is not a species constant');
-    }
-
-    /**
-     * At the last Mega Level the two free levels land on top of the stat gain, so the
-     * step from the powered-up CP to the evolved one is bigger — measuring both forms at
-     * the same level would report the same figure at every level and understate it here.
-     */
-    public function testTheLastMegaLevelShowsABiggerGainThanTheOnesBelow(): void
-    {
-        $atThree = $this->megaTarget(MegaLevel::default())?->megaGainPercent;
-        $atFour = $this->megaTarget(new MegaLevel(4))?->megaGainPercent;
-
-        self::assertNotNull($atThree);
-        self::assertNotNull($atFour);
-        self::assertGreaterThan($atThree, $atFour, 'the two free levels count towards the gain');
-    }
-
-    /**
      * A shadow keeps its shadow when it evolves, and has to be purified — rerolling its
      * IVs — before it may Mega Evolve.
      */
@@ -558,7 +583,7 @@ final class RankPokemonHandlerTest extends TestCase
         self::assertSame(['gengar_shadow'], $this->ids($result->evolutions));
     }
 
-    private function megaTarget(MegaLevel $level, ?IvSpread $iv = null): ?PowerUpTarget
+    private function megaSpread(MegaLevel $level, ?IvSpread $iv = null): ?RankedSpread
     {
         return $this->outcome(
             new RankPokemonQuery(
@@ -569,7 +594,7 @@ final class RankPokemonHandlerTest extends TestCase
             ),
             'gengar_mega',
             League::MegaGreat,
-        )?->powerUpTo;
+        )?->spread;
     }
 
     private function outcome(RankPokemonQuery $query, string $speciesId, League $league): ?LeagueOutcome
@@ -593,6 +618,47 @@ final class RankPokemonHandlerTest extends TestCase
     private function leagues(?EvolutionRanking $ranking): array
     {
         return array_map(static fn(LeagueOutcome $o): string => $o->league->value, $ranking->outcomes ?? []);
+    }
+
+    /**
+     * The leagues of that form the CP puts the Pokémon past.
+     *
+     * @return list<string>
+     */
+    private function outOfReach(RankPokemonResult $result, string $speciesId): array
+    {
+        $leagues = [];
+
+        $ranking = $result->rankingOf($speciesId) ?? self::fail("no {$speciesId} ranked");
+
+        foreach ($ranking->outcomes as $outcome) {
+            if (true !== $result->cpReading?->isOutOfReach($outcome)) {
+                continue;
+            }
+
+            $leagues[] = $outcome->league->value;
+        }
+
+        return $leagues;
+    }
+
+    /**
+     * 1/15/14 Haunter: CP 1315 at level 25, 2081 at level 50.
+     *
+     * @param non-empty-list<League> $leagues
+     */
+    private function haunterAt(int $cp, array $leagues): RankPokemonResult
+    {
+        $rankings = new InMemoryPvpRankingCatalog([
+            League::Great->value => [
+                'haunter' => new SpeciesRank(League::Great, 548, 1146, 73.5),
+                'gengar' => new SpeciesRank(League::Great, 615, 1146, 73.0),
+            ],
+        ]);
+
+        return $this->handler($rankings)(
+            new RankPokemonQuery('haunter', new IvPattern(1, 15, 14), $leagues, cp: new Cp($cp)),
+        );
     }
 
     private function handler(
@@ -624,7 +690,6 @@ final class RankPokemonHandlerTest extends TestCase
                 ]),
                 new IvRankingCache(new IvRankCalculator(new CpCalculator($multipliers), $multipliers)),
                 new CpCalculator($multipliers),
-                new FixedMegaLevelTable(),
                 new ExclusiveMoveFinder($moves ?? new InMemoryMoveCatalog()),
             ),
             new FixedMegaLevelTable(),

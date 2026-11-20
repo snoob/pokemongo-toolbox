@@ -17,10 +17,7 @@ use App\Infrastructure\Json\JsonValue;
 final class JsonFileMegaLevelTable implements MegaLevelTable
 {
     /** @var array<string, int>|null */
-    private ?array $additional = null;
-
-    /** @var array<string, int> */
-    private array $cooldown = [];
+    private ?array $cooldown = null;
 
     /** @var array<string, int> */
     private array $candy = [];
@@ -42,7 +39,6 @@ final class JsonFileMegaLevelTable implements MegaLevelTable
         $key = (string) $level->value;
 
         return new MegaLevelEffects(
-            additionalLevels: $this->additional[$key] ?? 0,
             cooldownDays: $this->cooldown[$key] ?? 0,
             extraCandy: $this->candy[$key] ?? 0,
             movePowerMultiplier: $this->movePower[$key] ?? 1.0,
@@ -60,7 +56,7 @@ final class JsonFileMegaLevelTable implements MegaLevelTable
 
     private function load(): void
     {
-        if (null !== $this->additional) {
+        if (null !== $this->cooldown) {
             return;
         }
 
@@ -71,7 +67,6 @@ final class JsonFileMegaLevelTable implements MegaLevelTable
             ));
         }
 
-        $this->additional = $this->intMapAt('additionalLevels');
         $this->cooldown = $this->intMapAt('cooldownDays');
         $this->candy = $this->intMapAt('extraCandy');
         $this->movePower = $this->floatMapAt('movePowerMultipliers');

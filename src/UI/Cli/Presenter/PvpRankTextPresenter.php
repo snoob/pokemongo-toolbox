@@ -24,6 +24,7 @@ final readonly class PvpRankTextPresenter
         private BaseFormCellFormatter $baseForms,
         private RankFooterNotes $notes,
         private IvDeductionFormatter $deductions,
+        private OutOfReachRowFormatter $outOfReach,
     ) {}
 
     public function present(SymfonyStyle $io, RankPokemonResult $result, ?string $locale = null): void
@@ -37,8 +38,8 @@ final readonly class PvpRankTextPresenter
             ));
         }
 
-        if (null !== $result->deduction) {
-            $io->text(\sprintf('<comment>%s</comment>', $this->deductions->summary($result->deduction)));
+        if (null !== $result->cpReading) {
+            $io->text(\sprintf('<comment>%s</comment>', $this->deductions->summary($result->cpReading->deduction)));
         }
 
         foreach ($result->evolutions as $ranking) {
@@ -65,6 +66,12 @@ final readonly class PvpRankTextPresenter
         $rows = [];
 
         foreach ($ranking->outcomes as $outcome) {
+            if (true === $result->cpReading?->isOutOfReach($outcome)) {
+                $rows[] = $this->outOfReach->row($outcome, $showsBaseForm ? 4 : 3);
+
+                continue;
+            }
+
             $row = [
                 $outcome->league->label(),
                 $this->speciesRankCell($outcome, $species, $locale),
@@ -90,7 +97,7 @@ final readonly class PvpRankTextPresenter
     /**
      * The form ranked in the table and its Pokédex number — the form in hand is already
      * named by the power-up column. A mega also says which Mega Level it is ranked at,
-     * since that level moves the CP to stop at: "Malamar (Mega, level 3)".
+     * since that level lifts its exclusive move: "Malamar (Mega, level 3)".
      */
     private function title(Species $species, ?MegaLevel $megaLevel, ?string $locale): string
     {

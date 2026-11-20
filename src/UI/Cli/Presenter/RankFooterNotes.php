@@ -61,17 +61,13 @@ final readonly class RankFooterNotes
     }
 
     /**
-     * The column is named after the form in hand, so the note can say it plainly; the
-     * percentage only shows one step from a mega, and is only explained then.
+     * The column is named after the form in hand, so the note can say it plainly.
      */
     private function powerUp(RankPokemonResult $result, ?string $locale): string
     {
         $name = $this->names->name($result->asked, $locale);
-        $note = \sprintf('%s CP = what to power %s up to before evolving', $name, $name);
 
-        return $this->any($result, $this->baseForms->showsAMegaGain(...))
-            ? $note . ', and what Mega Evolving adds at that level.'
-            : $note . '.';
+        return \sprintf('%s CP = what to power %s up to before evolving.', $name, $name);
     }
 
     private function showsAnEliteMove(EvolutionRanking $ranking): bool

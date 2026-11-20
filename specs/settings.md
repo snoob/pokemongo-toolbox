@@ -25,8 +25,9 @@ lisant les définitions des commandes.
   après l'événement et l'effacerait. Effet de bord utile : ce qui est tapé l'emporte sans
   rien détecter.
 - **Pas de drapeaux** (`--shadow`, `--mega4`…) : réglés, on ne pourrait plus les retirer en
-  ligne de commande. Ni les options de l'application (`--env`, `--verbose`), ni `--format`
-  et `--cp`, qui tiennent à une exécution (`ConfigurableOptions::NEVER`).
+  ligne de commande. Ni les options de l'application (`--env`, `--verbose`), ni `--format`,
+  qui tient à une exécution (`ConfigurableOptions::NEVER`). Le PC n'est plus une option : il
+  suit les IVs après `@` (décision 131).
 - **`global.locale`** : la langue d'affichage se règle une fois pour toutes les commandes
   qui ont `--locale` ; une famille ne la règle pas seule (`pvp.locale` n'existe pas).
   L'entrée reste bilingue : l'index de recherche couvre les deux langues quel que soit
@@ -49,7 +50,7 @@ lisant les définitions des commandes.
 - Une option répétable prend une liste ; une liste pour une option à valeur unique est
   une erreur. Chaîne ou liste vide = non réglé.
 - La valeur est vérifiée à l'enregistrement par `SettingValues`, avec le parseur que les
-  commandes utilisent pour cette option (`IvFloor`, `LeagueOption`, `Account`, `CpOption`,
+  commandes utilisent pour cette option (`IvFloor`, `LeagueOption`, `Account`,
   `text|json`, `fr|en`) ; une option sans vérification (`--at`, texte libre) est prise
   telle quelle. `settings` signale les valeurs fausses ou orphelines d'un fichier édité à
   la main (code 1). Chaque exécution nomme les réglages qu'elle a pris (« From your settings: … »). `pvp.league great ultra master` masque

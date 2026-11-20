@@ -79,7 +79,7 @@ final class ApplySettingsTest extends TestCase
             [],
             [
                 'inventory' => ['account' => 'snoob2555'],
-                'pvp' => ['floor' => 'best', 'locale' => 'en', 'shadow' => 'yes', 'cp' => '1500'],
+                'pvp' => ['floor' => 'best', 'locale' => 'en', 'shadow' => 'yes'],
             ],
             $output,
         );
@@ -211,8 +211,7 @@ final class ApplySettingsTest extends TestCase
             ->addOption('floor', null, InputOption::VALUE_REQUIRED, 'Floor', 'wild')
             ->addOption('league', 'l', InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'League')
             ->addOption('shadow', null, InputOption::VALUE_NONE, 'Shadow')
-            ->addOption('locale', null, InputOption::VALUE_REQUIRED, 'Locale')
-            ->addOption('cp', null, InputOption::VALUE_REQUIRED, 'CP');
+            ->addOption('locale', null, InputOption::VALUE_REQUIRED, 'Locale');
 
         return $command;
     }

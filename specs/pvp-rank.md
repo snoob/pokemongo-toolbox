@@ -7,25 +7,48 @@ app:pvp:rank ectoplasma          # nom FR
 app:pvp:rank gengar              # nom EN
 app:pvp:rank 94                  # n° de dex
 app:pvp:rank ectoplasma 1/15/14  # avec IVs atk/def/sta
-app:pvp:rank ectoplasma 1/x/14 --cp=1478  # IV inconnu déduit du PC
+app:pvp:rank ectoplasma 1/x/14@1478  # PC après @, IV inconnu déduit
 app:pvp:rank marill 0/15/15 5/15/14 15/15/15  # plusieurs spreads côte à côte
+app:pvp:rank marill 0/15/15@187 5/15/14@410   # chacun vérifié par son PC
 ```
 
 Options : `--league` (répétable : `great`, `ultra`, `master`, `mega-great`,
 `mega-ultra`, `mega-master`), `--shadow`, `--mega1` à `--mega4`,
-`--floor` (voir « Plancher d'IV »), `--cp` (PC affiché en jeu), `--best-buddy`
+`--floor` (voir « Plancher d'IV »), `--best-buddy`
 (niveau 51), `--format=text|json`, `--locale=fr|en`.
 
-**Le PC contrôle les IVs, et complète ceux qu'on ignore.** `--cp` donne le PC lu dans le
-jeu ; un `x` à la place d'un IV le laisse déduire (seul `x` est accepté : `?` et `*` sont des
+**Le PC contrôle les IVs, et complète ceux qu'on ignore.** Le PC lu dans le jeu suit les
+IVs après `@` (`1/x/14@1478`, décision 131), précédé ou non de `cp` comme en jeu
+(`1/x/14@cp1478`, `@CP1478`, décision 132) : il appartient à un Pokémon, donc à son
+spread, et la même notation sert partout où l'on tape des IVs (`inventory:add`). Un `x` à la place d'un IV le laisse déduire (seul `x` est accepté : `?` et `*` sont des
 jokers du shell et devraient être entre guillemets). Le niveau est
 inconnu : `IvDeducer` essaie chaque niveau jusqu'au plafond pour chaque spread qui suit le
 motif, soit au plus 4096 × 101 calculs (0,13 s). Trois issues :
 aucun spread ne donne ce PC → erreur, code 2 ; plusieurs le donnent → erreur, code 2, et
 liste des candidats avec leur niveau (dix au plus) ; un seul → classement normal, précédé
 de `Deduced 1/15/14 from CP 1478 (level 19).` (ou `CP 1478 checks out for …` quand les
-trois IVs étaient tapés) et de la clé `deduction` en JSON. Un joker sans `--cp`, ou
-`--cp` sans IVs, est refusé.
+trois IVs étaient tapés) et de la clé `deduction` en JSON. Un joker sans PC, un `@` sans
+IVs devant (`@1478`) ou sans nombre d'au moins 10 derrière, est refusé (code 2).
+
+**Le PC donne aussi le niveau, et ce qui est déjà trop monté se grise** (décision 129).
+Évoluer et méga-évoluer gardent le niveau : une ligue dont la forme doit s'arrêter sous ce
+niveau est hors d'atteinte. Le niveau où s'arrêter est celui de la colonne « <forme en
+main> CP » pour une évolution (pour une méga, celui de la forme dont elle évolue), celui du
+spread pour la forme en main ; un niveau égal garde la ligue. Quand le PC tombe sur plusieurs niveaux,
+le plus bas compte : une ligue n'est hors d'atteinte que si le Pokémon l'a sûrement
+dépassée.
+
+La ligue reste dans le tableau, en une ligne grise : le rang d'espèce sans moveset, de
+quoi voir si le Pokémon aurait mieux valu dans une ligue inférieure. IVs et PC où
+s'arrêter n'y montrent qu'un tiret : plus rien ne s'y joue. Une forme dont toutes les ligues sont hors d'atteinte
+garde son tableau, tout en gris.
+
+```
+ CP 1025 checks out for 3/14/14 (level 50).
+  Great League   #82 / 1154  (score 87.7)   —   —
+```
+
+En JSON, chaque ligue porte `poweredUpTooFar` (`false` sans PC).
 
 Un nom saisi dans **l'une ou l'autre langue** résout : l'index de recherche contient les
 noms de toutes les locales embarquées, indépendamment de la langue d'affichage. Les
@@ -93,10 +116,21 @@ les ligues demandées.
 exclusive, suffixée `_PLUS` dans les données et marquée `isMegaMove`. Le moveset les
 affiche naturellement à trois attaques chargées, et une note le signale.
 
-**Les niveaux de méga sont binaires, pas progressifs.** `--mega1` à `--mega4` choisissent
-le niveau auquel les mégas de la famille sont classées, 3 par défaut (le niveau qu'on vise
-en PvP). Mais d'après le game master,
-relevé sur les 139 templates `MEGA_EVOLUTION_LEVEL_*` :
+**Une méga se réduit d'elle-même au plafond, une fois méga-évoluée** (décision 130).
+Depuis le changement de Scopely, une méga ou une primo-résurgence dont le PC dépasse le
+plafond d'une Mega Edition est ramenée, le temps du combat, au plus haut niveau qui tient
+sous le plafond ; ses IVs ne bougent pas, et elle retrouve son niveau après. Mais elle
+s'inscrit sous sa forme normale : un Dracolosse ≤ 1500 entre en Mega Great, méga-évolue en
+combat et passe à 1500. Le PC où s'arrêter est donc **le même qu'en ligue classique**,
+celui de la forme dont la méga évolue (`EvolutionPath::registering()`) : Dratini 375 CP
+pour Dracolosse comme pour Méga-Dracolosse, Altaria 1476 CP pour Altaria comme pour
+Méga-Altaria. Le grisé du PC et le refus d'`inventory:add` avec un PC suivent la même
+forme. Le rang d'IV de la méga est inchangé : le jeu la ramène au niveau que notre calcul
+choisit, toujours sous celui de sa forme normale puisque ses stats sont plus hautes.
+
+**Le niveau de méga ne touche plus le PC.** `--mega1` à `--mega4` choisissent le niveau
+auquel les mégas de la famille sont classées, 3 par défaut (le niveau qu'on vise en PvP).
+D'après le game master, relevé sur les 139 templates `MEGA_EVOLUTION_LEVEL_*` :
 
 | | niv. 1 | niv. 2 | niv. 3 | niv. 4 |
 |---|---|---|---|---|
@@ -105,9 +139,13 @@ relevé sur les 139 templates `MEGA_EVOLUTION_LEVEL_*` :
 | Rechargement | 7 j | 5 j | 3 j | 1 j |
 | Bonbons | 1 | 1 | 2 | 3 |
 
-Donc **seul le niveau 4 change le CP**, et `--mega2` affiche légitimement la même cible
-que `--mega3`. Le `sameTypeAttackBoost` ne varie à aucun niveau et s'applique aux
-**coéquipiers en raid**, pas à la méga.
+Le `selfCpBoostAdditionalLevel` du niveau 4 n'atteint aucun combat : la réduction au
+plafond l'efface en Mega Great et Ultra, et le jeu l'écarte en Master League. Le gain de
+PC en méga-évoluant (« +64 % ») n'est plus affiché non plus : il ne décrit plus le PC du
+combat. Il n'est plus
+lu au build. Le `sameTypeAttackBoost` ne varie à aucun niveau et s'applique aux
+**coéquipiers en raid**, pas à la méga. La note de pied ne donne plus que le temps de
+recharge (« Mega level 3: 3-day cooldown. »).
 
 **En revanche le niveau multiplie la puissance de base de l'attaque exclusive** —
 ×1,0 / ×1,1 / ×1,2 / ×1,3 du niveau 1 au niveau 4. C'est la seule progression qui se voie
@@ -131,21 +169,9 @@ forme de base méga-évolue : une forme régionale qui partage le n° de dex d'u
 (Flagadoss de Galar) ne l'atteint pas, et un obscur doit d'abord être purifié — ce qui
 retire les IVs classés.
 
-**CP de montée.** Une Mega Edition plafonne le CP de la **forme méga**, pas de la forme
-de base. Le nombre affiché en jeu pendant la montée est donc celui de la forme de base,
-plus bas : c'est la colonne de montée décrite dans « Évolutions », qui donne 916 CP pour Méga Altaria en
-Mega Great. Un pas avant la méga seulement, elle ajoute ce que méga-évoluer rapporte à ce
-niveau (+64 %).
-
 **Une ligue sans plafond n'affiche ni CP de montée ni niveau.** Sans cap, il n'y a aucun
 CP à viser, et tous les spreads atteignent le niveau plafond : le répéter à chaque ligne
 ne dirait rien. En Master on lit donc « CP 3576 » et un tiret dans la colonne de montée.
-
-Cette mécanique est **déduite des données de pvpoke**, pas lue dans une documentation :
-en recalculant leurs mégas sous plafond, notre résultat tombe à 1,5 % du leur, l'écart
-résiduel venant de ce que leur `stats` décrit leur build recommandé et non le stat
-product maximal. Plafonner la forme de base à la place donnait 70 % d'écart — hypothèse
-écartée.
 
 ## Évolutions
 
@@ -155,7 +181,7 @@ suivie de sa méga : `ralts` donne Gallame, Méga-Gallame, Gardevoir, Méga-Gard
 un tableau par forme, titré de son seul nom et de son n° de dex (« Gallame — #475 ») :
 la forme en main est déjà nommée par la colonne de montée. Le titre d'une méga précise le
 niveau de méga auquel elle est classée (« Malamar (Méga, level 3) — #687 »), puisque ce
-niveau déplace le CP où s'arrêter. Une forme finale n'affiche que sa méga, s'il y en a
+niveau renforce son attaque exclusive. Une forme finale n'affiche que sa méga, s'il y en a
 une.
 
 **Une forme qui évolue encore et qu'aucune ligue ne classe est masquée**, la forme tapée
@@ -169,7 +195,8 @@ classement (une recherche en mémoire), donc une forme masquée ne coûte pas se
 spreads.
 
 **Évoluer garde les IVs et le niveau.** Le CP à atteindre avant d'évoluer est donc celui
-de la forme en main, au niveau où l'évolution est classée. Il occupe la colonne de
+de la forme en main, au niveau où l'évolution est classée — pour une méga, au niveau où
+plafonne la forme dont elle évolue, qui est celle qui s'inscrit. Il occupe la colonne de
 montée, **nommée d'après la forme tapée** (« Ralts CP », en anglais comme le reste de
 l'interface, le nom suivant `--locale`) : c'est le nombre qu'on lit à l'écran pendant
 la montée. Une seule colonne pour les évolutions et les mégas, puisque c'est la même
@@ -277,6 +304,16 @@ compareraient pas.
   15/15/15     #2550  93.73 %   ★ #1  100.00 %
 ```
 
+Avec un PC par spread :
+
+```
+  IVs                      Great League       Ultra League
+                           Azumarill #29      Azumarill #821
+  0/15/15  CP 187 lvl 20   ★ #1  100.00 %       #1654  88.19 %
+  5/15/14  CP 410 lvl 48   powered up past      #698  91.67 %
+  1/14/14@500              No level gives CP 500 with IVs 1/14/14; check the IVs and the CP.
+```
+
 - **Chaque ligue répond par la forme qu'elle classe le mieux** (rang d'espèce de pvpoke,
   `BestForms`), comme l'inventaire (décisions 94 et 127) : Spectrum plutôt qu'Ectoplasma
   en Super si Spectrum y est mieux classé. La colonne nomme la forme et son rang d'espèce,
@@ -288,8 +325,21 @@ compareraient pas.
 - Pas de moveset, de CP où s'arrêter, ni de forme intermédiaire : un spread seul les
   donne. Les notes se réduisent à ce qui change les chiffres : un plafond de niveau autre
   que 50, le niveau de méga quand une méga est classée.
-- `--cp` ne vérifie qu'un Pokémon : avec plusieurs spreads, il est refusé (code 2).
-- En `--format=json`, une liste de résultats, chacun tel qu'un spread seul le donne. Tout
+- **Chaque spread a son PC** (décision 131), facultatif. Il s'affiche à côté des IVs avec
+  le niveau qu'il donne (`CP 187 lvl 20`, plusieurs niveaux séparés par `/`) : de quoi
+  comparer au jeu et voir une erreur de saisie. Des IVs déduits portent une `*`, expliquée
+  sous le tableau.
+- **Une ligue que le PC a dépassée se grise** dans la cellule du spread (« powered up
+  past »), même règle que pour un spread seul : le niveau déduit passe celui où la forme
+  qui répond pour la ligue doit s'arrêter. La cellule ne concourt plus pour ★ ; les autres
+  spreads de la colonne restent normaux. Une note l'explique quand une cellule est grise.
+- **Un spread que son PC refuse garde sa ligne**, tapé tel quel (`1/14/14@500`), avec la
+  raison sur toute la largeur, en rouge ; les autres spreads sont pesés quand même, et la
+  commande sort en code 2 pour qu'un script le voie. Un PC qui laisse plusieurs spreads
+  est refusé de même (« fits 4 spreads; give one more IV »), sans la liste des candidats,
+  que donne un spread seul. Si tous sont refusés, seules les erreurs s'affichent.
+- En `--format=json`, une liste de résultats, chacun tel qu'un spread seul le donne ;
+  un spread refusé y devient `{iv, cp, refused, candidates}`. Tout
   résultat JSON porte `bestForms` : la forme qui répond pour chaque ligue, par id.
 - Coût : le classement des 4096 spreads ne dépend ni des IVs ni du plancher ; il est
   calculé une fois par forme, ligue et plafond de niveau, et réutilisé
@@ -305,5 +355,15 @@ compareraient pas.
 - les 4096 combos produisent 4096 rangs sans trou ni doublon de position ;
 - plusieurs IVs : une ligne chacun dans l'ordre tapé, chaque ligue répondue par la forme
   qu'elle classe le mieux, ★ sur le meilleur de chaque ligue, vert sous un plancher pour
-  un spread qu'aucun échange ne bat, `--cp` refusé ;
-- un spread sauvage meilleur que tout échange n'est battu par aucun.
+  un spread qu'aucun échange ne bat ;
+- plusieurs IVs avec PC : chaque spread porte le sien, PC et niveau affichés, IVs déduits
+  marqués, cellule grise hors du ★ pour une ligue dépassée, spread refusé gardé en ligne
+  sans arrêter les autres ; un spread seul refusé l'est entièrement ;
+- `@` sans IVs devant ou sans nombre derrière refusé ; `@cp1478` lu comme `@1478` ;
+- un spread sauvage meilleur que tout échange n'est battu par aucun ;
+- PC d'un spread seul : une ligue où la forme doit s'arrêter sous le niveau déduit se grise en une
+  ligne (rang d'espèce seul, tirets ailleurs), une forme sans ligue restante garde son
+  tableau, un niveau égal garde la ligue normale, une méga se grise avec la forme dont
+  elle évolue ;
+- une méga s'arrête au PC de la ligue classique, et son rang d'IV est le même à tout
+  niveau de méga.

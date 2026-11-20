@@ -45,34 +45,12 @@ final readonly class MegaFooterNotes
     }
 
     /**
-     * The progression only touches the CP at its last step; the rest is about how often
-     * the mega can be used, which is worth stating rather than implying.
+     * The Mega Level no longer touches the CP in a battle; what is left of it is how
+     * often the mega can be used.
      */
     private function megaLevel(MegaLevel $level, MegaLevelEffects $effects): string
     {
-        return \sprintf(
-            'Mega level %d: %d-day cooldown%s.',
-            $level->value,
-            $effects->cooldownDays,
-            $this->combatPower($level, $effects),
-        );
-    }
-
-    /**
-     * Mega Evolving already lifts the CP a long way — that is what the power-up column
-     * shows. What the *level* adds on top is a separate thing, and only the last
-     * one adds any, so the wording must not let the two be read as one.
-     */
-    private function combatPower(MegaLevel $level, MegaLevelEffects $effects): string
-    {
-        if ($effects->additionalLevels > 0) {
-            return \sprintf(', additional CP boost corresponding to +%d levels', $effects->additionalLevels);
-        }
-
-        // Nothing precedes the first level, so there is nothing to say it matches.
-        return MegaLevel::MIN === $level->value
-            ? ', CP boost'
-            : \sprintf(', same CP boost as mega level %d', $level->value - 1);
+        return \sprintf('Mega level %d: %d-day cooldown.', $level->value, $effects->cooldownDays);
     }
 
     /**

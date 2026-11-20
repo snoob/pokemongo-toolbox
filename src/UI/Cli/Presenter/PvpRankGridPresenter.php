@@ -7,15 +7,18 @@ namespace App\UI\Cli\Presenter;
 use App\Application\Pvp\RankPokemon\BestForms;
 use App\Application\Pvp\RankPokemon\EvolutionRanking;
 use App\Application\Pvp\RankPokemon\RankPokemonResult;
+use App\Application\Pvp\RankPokemon\RefusedSpread;
 use App\Domain\Pvp\Model\League;
 use App\Domain\Pvp\Model\PokemonLevel;
 use App\Infrastructure\Naming\SpeciesNameResolver;
+use Symfony\Component\Console\Helper\TableCell;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
  * Several IVs of one species, weighed side by side: one row per spread in the order
  * typed, one column per league, titled with the form that answers for it — the one the
- * league ranks best, as the inventory does.
+ * league ranks best, as the inventory does. A spread typed with its CP shows that CP and
+ * the level it gives, so a misread shows; one the CP did not settle keeps its row, in red.
  */
 final readonly class PvpRankGridPresenter
 {
@@ -24,9 +27,10 @@ final readonly class PvpRankGridPresenter
     ) {}
 
     /**
-     * @param non-empty-list<RankPokemonResult> $results one per spread, in the order typed
+     * @param non-empty-list<RankPokemonResult|RefusedSpread> $rows    one per spread, in the order typed
+     * @param non-empty-list<RankPokemonResult>               $results the rows that were ranked
      */
-    public function present(SymfonyStyle $io, array $results, ?string $locale = null): void
+    public function present(SymfonyStyle $io, array $rows, array $results, ?string $locale = null): void
     {
         $first = $results[0];
 
@@ -52,10 +56,25 @@ final readonly class PvpRankGridPresenter
             static fn(string $id): array => GridColumn::cells($results, League::from($id)),
             array_keys($forms),
         );
-        $rows = [];
+        $table = [];
+        $ranked = 0;
+        $deduced = false;
 
-        foreach ($results as $index => $result) {
-            $rows[] = [(string) $result->iv, ...array_column($columns, $index)];
+        foreach ($rows as $row) {
+            if ($row instanceof RefusedSpread) {
+                $table[] = [
+                    $row->typed(),
+                    new TableCell(\sprintf('<fg=red>%s</>', $row->reason->getMessage()), [
+                        'colspan' => \count($forms),
+                    ]),
+                ];
+
+                continue;
+            }
+
+            $deduced = $deduced || ($row->cpReading?->deduction->guessed ?? false);
+            $table[] = [GridRowLabel::of($row), ...array_column($columns, $ranked)];
+            ++$ranked;
         }
 
         $io->newLine();
@@ -64,8 +83,19 @@ final readonly class PvpRankGridPresenter
             $this->names->name($first->asked, $locale),
             $first->floor->restricts() ? \sprintf(' — floor %s', $first->floor) : '',
         ));
-        $io->table($headers, $rows);
+        $io->table($headers, $table);
         $io->text(\sprintf('<comment>%s = best of these IVs in the league.</comment>', GridColumn::BEST_MARK));
+
+        if ($deduced) {
+            $io->text('<comment>* = IVs deduced from the CP.</comment>');
+        }
+
+        if (PastLeagues::any($results, array_keys($forms))) {
+            $io->text(\sprintf(
+                '<comment>%s = the CP says it went past where it had to stop for the league.</comment>',
+                ucfirst(GridColumn::PAST),
+            ));
+        }
 
         if ($first->floor->restricts()) {
             $io->text(\sprintf('<comment>Green = no trade at floor %s beats it.</comment>', $first->floor));

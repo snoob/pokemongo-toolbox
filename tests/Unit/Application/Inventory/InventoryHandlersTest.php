@@ -154,6 +154,29 @@ final class InventoryHandlersTest extends TestCase
         }
     }
 
+    /**
+     * A mega registers as the form it Mega Evolves from: a 1478 CP Gengar enters the Mega
+     * Great League, and is only scaled down to the cap once evolved in battle.
+     */
+    public function testAMegaIsCheckedOnTheFormItMegaEvolvesFrom(): void
+    {
+        $result = $this->add('gengar', '1/15/14', League::MegaGreat, cp: 1478);
+
+        self::assertSame('gengar_mega', $result->added->standing->form->id->value);
+    }
+
+    public function testAMegaWhoseFormBeforeTheMegaIsOverTheCapIsRefused(): void
+    {
+        try {
+            // At 1517 CP it is level 19.5: the Gengar itself cannot register.
+            $this->add('gengar', '1/15/14', League::MegaGreat, cp: 1517);
+            self::fail('a Gengar over 1500 CP cannot enter the Mega Great League');
+        } catch (EvolvesOverCap $e) {
+            self::assertSame('gengar', $e->form->id->value);
+            self::assertSame(0, $this->repository->saves);
+        }
+    }
+
     public function testACpNoLevelGivesIsRefused(): void
     {
         $this->expectException(IvMismatch::class);

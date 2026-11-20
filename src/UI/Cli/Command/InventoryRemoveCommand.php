@@ -73,7 +73,7 @@ final class InventoryRemoveCommand extends Command
             ->addArgument(
                 'ivs|rank',
                 InputArgument::OPTIONAL,
-                'IVs, e.g. 1/15/14, or their rank in the league, as "inventory:add" reads them',
+                'IVs, e.g. 1/15/14, or their rank in the league, as "inventory:add" reads them (a CP after "@" is ignored)',
             )
             ->addOption('shadow', 's', InputOption::VALUE_NONE, 'Only the shadow form')
             ->addOption('locale', null, InputOption::VALUE_REQUIRED, 'Language of species names: fr or en')
@@ -108,7 +108,7 @@ final class InventoryRemoveCommand extends Command
                         $account,
                         $pokemon,
                         true === $input->getOption('shadow'),
-                        null === $ivs ? null : SpreadOrRankArgument::parse($ivs),
+                        null === $ivs ? null : SpreadOrRankArgument::withCp($ivs)[0],
                     ),
                 ),
                 $locale,

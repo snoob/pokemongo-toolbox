@@ -35,7 +35,6 @@ final class SettingValuesTest extends TestCase
         yield 'an account that cannot name a file' => ['account', ['../etc']];
         yield 'an unknown format' => ['format', ['yaml']];
         yield 'an unknown locale' => ['locale', ['de']];
-        yield 'a CP under 10' => ['cp', ['3']];
     }
 
     /**

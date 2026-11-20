@@ -11,9 +11,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 /**
  * Build-time only: what each Mega Level changes, and how far each species can climb.
  *
- * Only the last level carries `selfCpBoostAdditionalLevel`: the mega then evolves as if
- * it were that many Pokémon levels higher, which lowers the CP to stop at before
- * evolving. The other levels only shorten the cooldown and hand out extra candy.
+ * The last level's `selfCpBoostAdditionalLevel` is not read: it never reaches a battle,
+ * the game scaling a mega down to the cap of a Mega Edition and leaving the boost out of
+ * Master League. The levels shorten the cooldown and hand out extra candy.
  */
 final readonly class MegaLevelTableBuilder
 {
@@ -37,11 +37,10 @@ final readonly class MegaLevelTableBuilder
     ) {}
 
     /**
-     * @return array{generatedAt: string, additionalLevels: array<array-key, int>, cooldownDays: array<array-key, int>, extraCandy: array<array-key, int>, movePowerMultipliers: array<array-key, float>, maxLevelByDex: array<array-key, int>}
+     * @return array{generatedAt: string, cooldownDays: array<array-key, int>, extraCandy: array<array-key, int>, movePowerMultipliers: array<array-key, float>, maxLevelByDex: array<array-key, int>}
      */
     public function build(): array
     {
-        $additional = [];
         $cooldown = [];
         $candy = [];
         $maxByDex = [];
@@ -49,7 +48,6 @@ final readonly class MegaLevelTableBuilder
         foreach ($this->levelTemplates() as $id => $template) {
             $level = $this->templates->levelOf($id);
             $settings = JsonPath::arrayAt($template['data'] ?? $template, 'megaEvoLevelSettings');
-            $additional[(string) $level] = $this->additionalLevelsIn($template);
             $cooldown[(string) $level] = $this->cooldownDaysIn($settings);
             $candy[(string) $level] =
                 JsonValue::asInt(JsonPath::arrayAt($settings, 'effects')['sameTypeExtraCatchCandy'] ?? null) ?? 0;
@@ -60,14 +58,12 @@ final readonly class MegaLevelTableBuilder
             }
         }
 
-        ksort($additional);
         ksort($cooldown);
         ksort($candy);
         ksort($maxByDex);
 
         return [
             'generatedAt' => date(\DATE_ATOM),
-            'additionalLevels' => $additional,
             'cooldownDays' => $cooldown,
             'extraCandy' => $candy,
             'movePowerMultipliers' => self::MOVE_POWER_MULTIPLIERS,
@@ -97,15 +93,5 @@ final readonly class MegaLevelTableBuilder
                 yield $id => $template;
             }
         }
-    }
-
-    /**
-     * @param array<array-key, mixed> $template
-     */
-    private function additionalLevelsIn(array $template): int
-    {
-        $settings = JsonPath::arrayAt($template['data'] ?? $template, 'megaEvoLevelSettings');
-
-        return JsonValue::asInt(JsonPath::arrayAt($settings, 'effects')['selfCpBoostAdditionalLevel'] ?? null) ?? 0;
     }
 }

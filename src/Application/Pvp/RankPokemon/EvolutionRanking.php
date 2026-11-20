@@ -25,6 +25,22 @@ final readonly class EvolutionRanking
         public ?Move $exclusiveMove = null,
     ) {}
 
+    /**
+     * Whether a mega is among the forms ranked: only then does a Mega Level apply.
+     *
+     * @param list<self> $rankings
+     */
+    public static function includeAMega(array $rankings): bool
+    {
+        foreach ($rankings as $ranking) {
+            if ($ranking->species()->isMega()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function species(): Species
     {
         return $this->path->last();

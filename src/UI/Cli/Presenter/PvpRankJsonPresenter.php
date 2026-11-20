@@ -8,7 +8,9 @@ use App\Application\Pvp\RankPokemon\BestForms;
 use App\Application\Pvp\RankPokemon\EvolutionRanking;
 use App\Application\Pvp\RankPokemon\LeagueOutcome;
 use App\Application\Pvp\RankPokemon\RankPokemonResult;
+use App\Application\Pvp\RankPokemon\RefusedSpread;
 use App\Domain\Pokemon\Model\Species;
+use App\Domain\Pvp\Model\IvDeduction;
 use App\Domain\Pvp\Model\Moveset;
 use App\Domain\Pvp\Model\PokemonLevel;
 use App\Domain\Pvp\Model\PowerUpTarget;
@@ -29,16 +31,29 @@ final readonly class PvpRankJsonPresenter
     }
 
     /**
-     * Several IVs of one species: a list of results, each as a single one would be.
+     * Several IVs of one species: a list of results, each as a single one would be, and
+     * in its place a refusal for a spread its CP did not settle.
      *
-     * @param list<RankPokemonResult> $results
+     * @param list<RankPokemonResult|RefusedSpread> $results
      */
     public function presentAll(array $results, ?string $locale = null): string
     {
         return json_encode(
             array_map(
                 /** @return array<string, mixed> */
-                fn(RankPokemonResult $result): array => $this->result($result, $locale),
+                fn(RankPokemonResult|RefusedSpread $result): array => (
+                    $result instanceof RefusedSpread
+                        ? [
+                            'iv' => (string) $result->iv,
+                            'cp' => $result->cp->value,
+                            'refused' => $result->reason->getMessage(),
+                            'candidates' => array_map(
+                                static fn(IvDeduction $candidate): string => (string) $candidate->iv,
+                                $result->reason->candidates,
+                            ),
+                        ]
+                        : $this->result($result, $locale)
+                ),
                 $results,
             ),
             \JSON_THROW_ON_ERROR | self::FLAGS,
@@ -54,15 +69,15 @@ final readonly class PvpRankJsonPresenter
             'species' => $this->species($result->asked, $locale),
             'guessedFrom' => $result->guessedFrom,
             'iv' => null === $result->iv ? null : (string) $result->iv,
-            'deduction' => null === $result->deduction
+            'deduction' => null === $result->cpReading
                 ? null
                 : [
-                    'cp' => $result->deduction->cp->value,
+                    'cp' => $result->cpReading->deduction->cp->value,
                     'levels' => array_map(
                         static fn(PokemonLevel $level): float => $level->value,
-                        $result->deduction->levels,
+                        $result->cpReading->deduction->levels,
                     ),
-                    'guessed' => $result->deduction->guessed,
+                    'guessed' => $result->cpReading->deduction->guessed,
                 ],
             'ivFloor' => ['name' => $result->floor->name, 'minimum' => $result->floor->minimum],
             'levelCap' => $result->levelCap->value,
@@ -73,7 +88,7 @@ final readonly class PvpRankJsonPresenter
             ),
             'evolutions' => array_map(
                 /** @return array<string, mixed> */
-                fn(EvolutionRanking $ranking): array => $this->evolution($ranking, $locale),
+                fn(EvolutionRanking $ranking): array => $this->evolution($ranking, $result, $locale),
                 $result->evolutions,
             ),
         ];
@@ -82,12 +97,16 @@ final readonly class PvpRankJsonPresenter
     /**
      * @return array{species: array<string, mixed>, path: list<string>, leagues: array<string, array<string, mixed>>}
      */
-    private function evolution(EvolutionRanking $ranking, ?string $locale): array
+    private function evolution(EvolutionRanking $ranking, RankPokemonResult $result, ?string $locale): array
     {
         $leagues = [];
 
         foreach ($ranking->outcomes as $outcome) {
-            $leagues[$outcome->league->value] = $this->league($outcome, $ranking->species());
+            $leagues[$outcome->league->value] = $this->league(
+                $outcome,
+                $ranking->species(),
+                true === $result->cpReading?->isOutOfReach($outcome),
+            );
         }
 
         return [
@@ -115,7 +134,7 @@ final readonly class PvpRankJsonPresenter
     /**
      * @return array<string, mixed>
      */
-    private function league(LeagueOutcome $outcome, Species $species): array
+    private function league(LeagueOutcome $outcome, Species $species, bool $poweredUpTooFar): array
     {
         $rank = $outcome->speciesRank;
         $spread = $outcome->spread;
@@ -130,6 +149,7 @@ final readonly class PvpRankJsonPresenter
                     'moveset' => $this->moveset($rank->moveset, $species),
                 ],
             'ineligible' => $outcome->ineligible,
+            'poweredUpTooFar' => $poweredUpTooFar,
             'ivRank' => $this->spread($spread),
             'ivRankWithinFloor' => null === $outcome->tradeOdds?->position
                 ? null
@@ -185,7 +205,7 @@ final readonly class PvpRankJsonPresenter
     }
 
     /**
-     * @return array{cp: int, level: float, megaGainPercent: int|null}|null
+     * @return array{cp: int, level: float}|null
      */
     private function target(?PowerUpTarget $target): ?array
     {
@@ -195,7 +215,6 @@ final readonly class PvpRankJsonPresenter
                 : [
                     'cp' => $target->cp->value,
                     'level' => $target->level->value,
-                    'megaGainPercent' => $target->megaGainPercent,
                 ]
         );
     }

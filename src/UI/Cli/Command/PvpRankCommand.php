@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\UI\Cli\Command;
 
-use App\Application\Pvp\RankPokemon\RankPokemonHandler;
+use App\Application\Pvp\RankPokemon\RankedSpreads;
 use App\Application\Pvp\RankPokemon\RankPokemonResult;
+use App\Application\Pvp\RankPokemon\SpreadsRanker;
 use App\Domain\Pokemon\Exception\AmbiguousSpecies;
 use App\Domain\Pokemon\Exception\InvalidIv;
 use App\Domain\Pokemon\Exception\SpeciesNotFound;
@@ -40,7 +41,7 @@ final class PvpRankCommand extends Command
     private const int LISTED_CANDIDATES = 10;
 
     public function __construct(
-        private readonly RankPokemonHandler $handler,
+        private readonly SpreadsRanker $ranker,
         private readonly PvpRankTextPresenter $text,
         private readonly PvpRankJsonPresenter $json,
         private readonly PvpRankGridPresenter $grid,
@@ -66,8 +67,9 @@ final class PvpRankCommand extends Command
             ->addArgument(
                 'ivs',
                 InputArgument::OPTIONAL | InputArgument::IS_ARRAY,
-                'IVs as attack/defense/stamina, e.g. 1/15/14; "x" for one to deduce from --cp.'
-                . ' Several spreads are weighed side by side',
+                'IVs as attack/defense/stamina, e.g. 1/15/14, and the CP shown in the game after "@",'
+                . ' e.g. 1/x/14@1478: it checks the IVs, settles those typed "x" and greys the leagues'
+                . ' already passed. Several spreads are weighed side by side',
             )
             ->addOption(
                 'league',
@@ -88,12 +90,6 @@ final class PvpRankCommand extends Command
             );
         FloorOption::addTo($this);
         $this
-            ->addOption(
-                'cp',
-                null,
-                InputOption::VALUE_REQUIRED,
-                'CP shown in the game: refuses IVs that cannot give it, settles those typed "x"',
-            )
             ->addOption('best-buddy', 'b', InputOption::VALUE_NONE, 'Allow level 51 (Best Buddy)')
             ->addOption('format', 'f', InputOption::VALUE_REQUIRED, 'Output format: text or json', 'text')
             ->addOption(
@@ -110,8 +106,9 @@ final class PvpRankCommand extends Command
                   <info>%command.full_name% ralts 1/15/14</info>         Ralts and all it becomes, with the CP to stop at
                   <info>%command.full_name% gengar --league=great</info> a single league, megas left out
                   <info>%command.full_name% azurill --floor=best</info>  the best a Best Friend trade can give
-                  <info>%command.full_name% 94 1/x/14 --cp=1432</info>   the defense deduced from the CP
+                  <info>%command.full_name% 94 1/x/14@1478</info>        the defense deduced from the CP after "@"
                   <info>%command.full_name% marill 0/15/15 2/14/15 4/13/14</info>  several spreads side by side
+                  <info>%command.full_name% marill 0/15/15@187 5/15/14@410</info>  each checked by its own CP
 
                 --floor takes a number from 0 to 15, or the source the Pokémon comes from:
 
@@ -127,7 +124,7 @@ final class PvpRankCommand extends Command
 
         try {
             $queries = $this->queries->all($input);
-            $results = array_map($this->handler->__invoke(...), $queries);
+            $spreads = ($this->ranker)($queries);
         } catch (IvMismatch $e) {
             $io->error($e->getMessage());
 
@@ -157,6 +154,17 @@ final class PvpRankCommand extends Command
             return Command::FAILURE;
         }
 
+        $results = $spreads->results();
+
+        // Every CP refused: no grid is left to show, only what each said.
+        if ([] === $results) {
+            foreach ($spreads->refused() as $refused) {
+                $io->error(\sprintf('%s: %s', $refused->typed(), $refused->reason->getMessage()));
+            }
+
+            return Command::INVALID;
+        }
+
         // No explicit choice: let the language of the question decide the language of
         // the answer.
         $locale = JsonValue::asString($input->getOption('locale')) ?? $this->inputLocale->detect(
@@ -164,26 +172,28 @@ final class PvpRankCommand extends Command
             $results[0]->asked,
         );
 
-        $this->render($input, $output, $io, $results, $locale);
+        $this->render($input, $output, $io, $spreads, $results, $locale);
 
-        return Command::SUCCESS;
+        // A refused spread still fails the run, so a script sees it.
+        return [] === $spreads->refused() ? Command::SUCCESS : Command::INVALID;
     }
 
     /**
-     * @param non-empty-list<RankPokemonResult> $results one per spread, in the order typed
+     * @param non-empty-list<RankPokemonResult> $results the spreads that were ranked
      */
     private function render(
         InputInterface $input,
         OutputInterface $output,
         SymfonyStyle $io,
+        RankedSpreads $spreads,
         array $results,
         ?string $locale,
     ): void {
-        $single = 1 === \count($results);
+        $single = 1 === \count($spreads->rows);
 
         if ('json' === $input->getOption('format')) {
             $output->writeln(
-                $single ? $this->json->present($results[0], $locale) : $this->json->presentAll($results, $locale),
+                $single ? $this->json->present($results[0], $locale) : $this->json->presentAll($spreads->rows, $locale),
             );
 
             return;
@@ -191,7 +201,9 @@ final class PvpRankCommand extends Command
 
         // Several spreads only compare side by side: the full tables would repeat once
         // per spread.
-        $single ? $this->text->present($io, $results[0], $locale) : $this->grid->present($io, $results, $locale);
+        $single
+            ? $this->text->present($io, $results[0], $locale)
+            : $this->grid->present($io, $spreads->rows, $results, $locale);
     }
 
     /**

@@ -26,10 +26,9 @@ final readonly class ConfigurableOptions
 
     /**
      * Options a setting never fills, whatever the command: the output format is chosen
-     * per run — a JSON default would surprise whoever reads the terminal — and a CP
-     * belongs to one Pokémon, never to all of them.
+     * per run — a JSON default would surprise whoever reads the terminal.
      */
-    private const array NEVER = ['format', 'cp'];
+    private const array NEVER = ['format'];
 
     /**
      * The family of the settings that apply to every command having the option.

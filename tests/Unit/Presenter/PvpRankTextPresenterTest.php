@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Presenter;
 
+use App\Application\Pvp\RankPokemon\CpReading;
 use App\Application\Pvp\RankPokemon\EvolutionRanking;
 use App\Application\Pvp\RankPokemon\LeagueOutcome;
 use App\Application\Pvp\RankPokemon\RankPokemonResult;
@@ -33,6 +34,7 @@ use App\UI\Cli\Presenter\IvCellFormatter;
 use App\UI\Cli\Presenter\IvDeductionFormatter;
 use App\UI\Cli\Presenter\MegaFooterNotes;
 use App\UI\Cli\Presenter\MovesetFormatter;
+use App\UI\Cli\Presenter\OutOfReachRowFormatter;
 use App\UI\Cli\Presenter\PvpRankTextPresenter;
 use App\UI\Cli\Presenter\RankFooterNotes;
 use PHPUnit\Framework\TestCase;
@@ -309,31 +311,50 @@ final class PvpRankTextPresenterTest extends TestCase
                 IvFloor::wild(),
                 PokemonLevel::regularCap(),
                 [new EvolutionRanking(new EvolutionPath([$this->gengar()]), [$this->greatOutcome(null)])],
-                deduction: new IvDeduction($iv, new Cp(1478), [new PokemonLevel(19.0)], $guessed),
+                cpReading: new CpReading(new IvDeduction($iv, new Cp(1478), [new PokemonLevel(19.0)], $guessed)),
             ),
         );
+    }
+
+    /**
+     * At level 50 the Haunter is past the level 19.5 the Great League asks: the league
+     * stays in sight, greyed, its ranks alone.
+     */
+    public function testALeagueThePokemonIsPastShowsItsRanksInOneGreyLine(): void
+    {
+        $iv = new IvSpread(1, 15, 14);
+        $output = $this->present(
+            new RankPokemonResult(
+                $this->gengar(),
+                $iv,
+                IvFloor::wild(),
+                PokemonLevel::regularCap(),
+                [new EvolutionRanking(new EvolutionPath([$this->gengar()]), [
+                    $this->greatOutcome($this->spread($iv, 131)),
+                ])],
+                cpReading: new CpReading(new IvDeduction($iv, new Cp(3000), [new PokemonLevel(50.0)], false)),
+            ),
+            decorated: true,
+        );
+
+        self::assertMatchesRegularExpression(
+            '/\e\[90m#615 \/ 1146  \(score 73\.0\)\e\[39m\s+\e\[90m—\e\[39m/u',
+            $output,
+        );
+        self::assertStringNotContainsString('#131', $output, 'no IV rank on a league out of reach');
+        self::assertStringNotContainsString('Shadow Claw', $output, 'no moveset on a league out of reach');
+        self::assertStringNotContainsString('0/13/13', $output, 'no spread to hunt either');
+    }
+
+    public function testALeagueInReachIsNotGreyed(): void
+    {
+        self::assertStringContainsString('#615 / 1146', $this->presentDeduction(false));
+        self::assertStringNotContainsString("\e[90m#615", $this->presentDeduction(false));
     }
 
     public function testAnExactNameIsNotCommentedOn(): void
     {
         self::assertStringNotContainsString('Interpreted', $this->render(null, null));
-    }
-
-    public function testAMegaOneStepAwayAlsoTellsWhatMegaEvolvingAdds(): void
-    {
-        $outcome = new LeagueOutcome(
-            league: League::MegaGreat,
-            speciesRank: new SpeciesRank(League::MegaGreat, 262, 1200, 81.3),
-            spread: null,
-            best: $this->spread(new IvSpread(0, 8, 15), 1),
-            powerUpTo: new PowerUpTarget(new Cp(916), new PokemonLevel(18.0), megaGainPercent: 64),
-        );
-
-        $output = $this->renderOutcome(null, $outcome, path: [$this->gengar(), $this->megaGengar()]);
-
-        self::assertStringContainsString('Ectoplasma CP', $output, 'the column earns its width here');
-        self::assertStringContainsString('916 CP (lvl 18) +64 %', $output);
-        self::assertStringContainsString('and what Mega Evolving adds at that level', $output);
     }
 
     /**
@@ -359,12 +380,12 @@ final class PvpRankTextPresenterTest extends TestCase
     public function testThePowerUpColumnMirrorsTheIvColumnAndGreensTheBest(): void
     {
         $outcome = new LeagueOutcome(
-            league: League::MegaUltra,
-            speciesRank: new SpeciesRank(League::MegaUltra, 99, 904, 85.9),
+            league: League::Ultra,
+            speciesRank: new SpeciesRank(League::Ultra, 99, 904, 85.9),
             spread: $this->spread(new IvSpread(0, 8, 15), 733),
             best: $this->spread(new IvSpread(0, 15, 15), 1),
-            powerUpTo: new PowerUpTarget(new Cp(1502), new PokemonLevel(29.5), megaGainPercent: 64),
-            bestPowerUpTo: new PowerUpTarget(new Cp(1527), new PokemonLevel(29.5), megaGainPercent: 64),
+            powerUpTo: new PowerUpTarget(new Cp(1502), new PokemonLevel(29.5)),
+            bestPowerUpTo: new PowerUpTarget(new Cp(1527), new PokemonLevel(29.5)),
         );
 
         $output = $this->renderOutcome(
@@ -374,9 +395,9 @@ final class PvpRankTextPresenterTest extends TestCase
             path: [$this->gengar(), $this->megaGengar()],
         );
 
-        self::assertStringContainsString('1502 CP (lvl 29.5) +64 %', $output, 'the given spread, plain');
+        self::assertStringContainsString('1502 CP (lvl 29.5)', $output, 'the given spread, plain');
         self::assertStringContainsString(
-            "\033[32m1527 CP (lvl 29.5) +64 %\033[39m",
+            "\033[32m1527 CP (lvl 29.5)\033[39m",
             $output,
             'the unbeatable one, in green, level included',
         );
@@ -457,6 +478,7 @@ final class PvpRankTextPresenterTest extends TestCase
                 $names,
             ),
             new IvDeductionFormatter(),
+            new OutOfReachRowFormatter(),
         );
 
         $presenter->present(new SymfonyStyle(new ArrayInput([]), $output), $result);

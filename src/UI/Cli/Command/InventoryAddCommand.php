@@ -18,7 +18,6 @@ use App\Infrastructure\Json\JsonValue;
 use App\Infrastructure\Naming\InputLocale;
 use App\Infrastructure\Naming\SpeciesNameResolver;
 use App\UI\Cli\Input\AccountOption;
-use App\UI\Cli\Input\CpOption;
 use App\UI\Cli\Input\LeagueOption;
 use App\UI\Cli\Input\PokemonCompletion;
 use App\UI\Cli\Input\SpreadOrRankArgument;
@@ -69,13 +68,9 @@ final class InventoryAddCommand extends Command
             ->addArgument(
                 'ivs|rank',
                 InputArgument::REQUIRED,
-                'IVs as attack/defense/stamina, e.g. 1/15/14, or a number alone: their rank as the form ranked in the league, e.g. 6',
-            )
-            ->addOption(
-                'cp',
-                null,
-                InputOption::VALUE_REQUIRED,
-                'CP shown in the game: refuses a Pokémon powered up past what the league allows',
+                'IVs as attack/defense/stamina, e.g. 1/15/14, or a number alone: their rank as the form ranked'
+                . ' in the league, e.g. 6. The CP shown in the game may follow after "@", e.g. 6@815: a Pokémon'
+                . ' powered up past what the league allows is then refused',
             )
             ->addOption('shadow', 's', InputOption::VALUE_NONE, 'Shadow form')
             ->addOption('locale', null, InputOption::VALUE_REQUIRED, 'Language of species names: fr or en')
@@ -86,11 +81,11 @@ final class InventoryAddCommand extends Command
                 two leagues, add it twice.
 
                 Give its three IVs, or a number alone: the rank of its IVs as that form, at
-                level 50 — the rank <info>inventory:list</info> shows. With <info>--cp</info>, a Pokémon
-                already powered up past what the league allows once evolved is refused.
+                level 50 — the rank <info>inventory:list</info> shows. With the CP after <info>@</info>, a
+                Pokémon already powered up past what the league allows once evolved is refused.
 
                   <info>%command.full_name% gengar great 1/15/14</info>
-                  <info>%command.full_name% minidraco great 6 --cp=815</info>
+                  <info>%command.full_name% minidraco great 6@815</info>
                   <info>%command.full_name% 94 mega-great 1/15/14 -a snoob2555</info>
                 HELP);
         AccountOption::addTo($this);
@@ -103,12 +98,13 @@ final class InventoryAddCommand extends Command
         $identifier = JsonValue::asString($input->getArgument('pokemon')) ?? '';
 
         try {
+            [$ivs, $cp] = SpreadOrRankArgument::withCp(JsonValue::asString($input->getArgument('ivs|rank')) ?? '');
             $result = ($this->handler)(
                 new AddToInventoryCommand(
                     $identifier,
-                    SpreadOrRankArgument::parse(JsonValue::asString($input->getArgument('ivs|rank')) ?? ''),
+                    $ivs,
                     LeagueOption::one(JsonValue::asString($input->getArgument('league')) ?? ''),
-                    CpOption::parse(JsonValue::asString($input->getOption('cp'))),
+                    $cp,
                     true === $input->getOption('shadow'),
                     AccountOption::parse($input),
                 ),

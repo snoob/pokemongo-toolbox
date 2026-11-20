@@ -128,6 +128,21 @@ final class InventoryRanker
     }
 
     /**
+     * The form that registers in a league to fight as that one: a mega enters as the form
+     * it Mega Evolves from.
+     */
+    public function registering(Species $inHand, Species $form): Species
+    {
+        foreach ($this->evolutions->from($inHand) as $path) {
+            if ($path->last()->id->equals($form->id)) {
+                return $path->registering();
+            }
+        }
+
+        return $form;
+    }
+
+    /**
      * Every form of the family from the one in hand that may enter the league: a mega
      * only in a Mega Edition.
      *

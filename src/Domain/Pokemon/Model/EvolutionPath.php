@@ -36,12 +36,16 @@ final readonly class EvolutionPath
     }
 
     /**
-     * One step from a form to its mega: the only case where the CP gain on evolving is
-     * worth showing. From further back it would mostly measure the ordinary evolutions.
+     * The form that registers in a league: a mega enters as the form it Mega Evolves
+     * from, and is only scaled down to the cap once evolved in battle.
      */
-    public function isMegaEvolution(): bool
+    public function registering(): Species
     {
-        return 2 === \count($this->stages) && $this->last()->isMega();
+        if (!$this->last()->isMega()) {
+            return $this->last();
+        }
+
+        return \array_slice($this->stages, -2, 1)[0] ?? $this->last();
     }
 
     /**

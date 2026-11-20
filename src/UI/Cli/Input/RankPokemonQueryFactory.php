@@ -40,45 +40,35 @@ final readonly class RankPokemonQueryFactory
         $shadow = true === $input->getOption('shadow');
         $megaLevel = $this->parseMegaLevel($input);
         $floor = FloorOption::parse($input);
-        $cp = $this->parseCp(JsonValue::asString($input->getOption('cp')), $ivs);
-        $patterns = [] === $ivs ? [null] : array_map(IvPattern::fromString(...), $ivs);
+        $typed = [] === $ivs ? [[null, null]] : array_map(self::spread(...), $ivs);
 
         return array_map(
-            static fn(?IvPattern $iv): RankPokemonQuery => new RankPokemonQuery(
+            /** @param array{?IvPattern, ?Cp} $spread */
+            static fn(array $spread): RankPokemonQuery => new RankPokemonQuery(
                 identifier: $pokemon,
-                iv: $iv,
+                iv: $spread[0],
                 leagues: $leagues,
                 levelCap: $levelCap,
                 shadow: $shadow,
                 megaLevel: $megaLevel,
                 floor: $floor,
-                cp: $cp,
+                cp: $spread[1],
             ),
-            $patterns,
+            $typed,
         );
     }
 
     /**
-     * The CP is checked against IVs: on its own it would say nothing about the Pokémon,
-     * and it belongs to one Pokémon, so it cannot check several spreads at once.
+     * IVs as typed, with the CP that checks them when one follows: "1/x/14@1478". Each
+     * spread carries its own, so several Pokémon are checked in one run.
      *
-     * @param list<string> $ivs
+     * @return array{IvPattern, ?Cp}
      */
-    private function parseCp(?string $value, array $ivs): ?Cp
+    private static function spread(string $typed): array
     {
-        if (null === $value) {
-            return null;
-        }
+        [$ivs, $cp] = CpSuffix::split($typed);
 
-        if ([] === $ivs) {
-            throw new \InvalidArgumentException('--cp checks IVs: give them too, with "x" for those to deduce.');
-        }
-
-        if (\count($ivs) > 1) {
-            throw new \InvalidArgumentException('--cp checks the IVs of one Pokémon: give a single spread with it.');
-        }
-
-        return CpOption::parse($value);
+        return [IvPattern::fromString($ivs), $cp];
     }
 
     /**

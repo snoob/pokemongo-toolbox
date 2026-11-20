@@ -60,7 +60,7 @@ final readonly class AddToInventoryHandler
         $standing = $this->ranker->standing($species, $iv, $league);
 
         if (null !== $command->cp) {
-            $this->checkCp($species, $iv, $command->cp, $standing->form, $league);
+            $this->checkCp($species, $iv, $command->cp, $this->ranker->registering($species, $standing->form), $league);
         }
 
         $inventory = $this->repository->load($command->account);
@@ -78,6 +78,7 @@ final readonly class AddToInventoryHandler
     /**
      * Evolving keeps the level, so the CP in hand fixes the level the evolved form will
      * fight at. Of two levels sharing a low CP, the lower one: refuse only what cannot fit.
+     * A mega registers as the form it Mega Evolves from, which is the one checked.
      *
      * @throws IvMismatch
      * @throws EvolvesOverCap

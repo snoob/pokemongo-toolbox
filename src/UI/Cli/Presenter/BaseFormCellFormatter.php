@@ -12,10 +12,11 @@ use App\Infrastructure\Naming\SpeciesNameResolver;
 
 /**
  * The "<form in hand> CP" column: what the asked form must read on screen before
- * evolving — into another form or into its mega, the same question either way.
+ * evolving.
  *
  * It only exists for an evolution in a capped league — an uncapped one asks nothing of
- * the CP, and the form in hand ranked as itself never leaves its own form.
+ * the CP, and the form in hand ranked as itself never leaves its own form. A mega gets
+ * the figure of the form it Mega Evolves from, which is the one that registers.
  */
 final readonly class BaseFormCellFormatter
 {
@@ -32,20 +33,6 @@ final readonly class BaseFormCellFormatter
     {
         foreach ($ranking->outcomes as $outcome) {
             if (null !== $outcome->powerUpTo || null !== $outcome->bestPowerUpTo) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Whether a cell tells what Mega Evolving adds — only one step away from the mega.
-     */
-    public function showsAMegaGain(EvolutionRanking $ranking): bool
-    {
-        foreach ($ranking->outcomes as $outcome) {
-            if (null !== $outcome->powerUpTo?->megaGainPercent || null !== $outcome->bestPowerUpTo?->megaGainPercent) {
                 return true;
             }
         }
@@ -79,8 +66,6 @@ final readonly class BaseFormCellFormatter
      */
     private function target(PowerUpTarget $target): string
     {
-        $cell = \sprintf('%d CP (lvl %s)', $target->cp->value, $target->level);
-
-        return null === $target->megaGainPercent ? $cell : \sprintf('%s +%d %%', $cell, $target->megaGainPercent);
+        return \sprintf('%d CP (lvl %s)', $target->cp->value, $target->level);
     }
 }
