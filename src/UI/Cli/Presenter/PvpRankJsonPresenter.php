@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\UI\Cli\Presenter;
 
+use App\Application\Inventory\FindUnbeaten\UnbeatenEntry;
 use App\Application\Pvp\RankPokemon\BestForms;
 use App\Application\Pvp\RankPokemon\EvolutionRanking;
 use App\Application\Pvp\RankPokemon\LeagueOutcome;
@@ -25,9 +26,12 @@ final readonly class PvpRankJsonPresenter
 
     private const int FLAGS = \JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES;
 
-    public function present(RankPokemonResult $result, ?string $locale = null): string
+    /**
+     * @param list<UnbeatenEntry> $unbeaten the kept Pokémon nothing above the floor beats
+     */
+    public function present(RankPokemonResult $result, ?string $locale = null, array $unbeaten = []): string
     {
-        return json_encode($this->result($result, $locale), \JSON_THROW_ON_ERROR | self::FLAGS);
+        return json_encode($this->result($result, $locale, $unbeaten), \JSON_THROW_ON_ERROR | self::FLAGS);
     }
 
     /**
@@ -35,8 +39,9 @@ final readonly class PvpRankJsonPresenter
      * in its place a refusal for a spread its CP did not settle.
      *
      * @param list<RankPokemonResult|RefusedSpread> $results
+     * @param list<UnbeatenEntry>                   $unbeaten the same for every spread
      */
-    public function presentAll(array $results, ?string $locale = null): string
+    public function presentAll(array $results, ?string $locale = null, array $unbeaten = []): string
     {
         return json_encode(
             array_map(
@@ -52,7 +57,7 @@ final readonly class PvpRankJsonPresenter
                                 $result->reason->candidates,
                             ),
                         ]
-                        : $this->result($result, $locale)
+                        : $this->result($result, $locale, $unbeaten)
                 ),
                 $results,
             ),
@@ -61,9 +66,11 @@ final readonly class PvpRankJsonPresenter
     }
 
     /**
+     * @param list<UnbeatenEntry> $unbeaten
+     *
      * @return array<string, mixed>
      */
-    private function result(RankPokemonResult $result, ?string $locale): array
+    private function result(RankPokemonResult $result, ?string $locale, array $unbeaten): array
     {
         return [
             'species' => $this->species($result->asked, $locale),
@@ -91,6 +98,7 @@ final readonly class PvpRankJsonPresenter
                 fn(EvolutionRanking $ranking): array => $this->evolution($ranking, $result, $locale),
                 $result->evolutions,
             ),
+            'alreadyKept' => AlreadyKeptFormatter::json($unbeaten),
         ];
     }
 
@@ -164,7 +172,7 @@ final readonly class PvpRankJsonPresenter
     }
 
     /**
-     * @return array{iv: string, position: int, total: int, percentOfBest: float, statProduct: float, cp: int, level: float}|null
+     * @return array{iv: string, position: int, total: int, statProduct: float, cp: int, level: float}|null
      */
     private function spread(?RankedSpread $spread): ?array
     {
@@ -175,7 +183,6 @@ final readonly class PvpRankJsonPresenter
                     'iv' => (string) $spread->iv,
                     'position' => $spread->position,
                     'total' => $spread->total,
-                    'percentOfBest' => round($spread->percentOfBest, 4),
                     'statProduct' => round($spread->statProduct, 4),
                     'cp' => $spread->cp->value,
                     'level' => $spread->level->value,

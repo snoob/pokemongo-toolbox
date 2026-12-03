@@ -131,12 +131,12 @@ final class ApplySettingsTest extends TestCase
         $this->applyTo('app:pvp:rank', [], ['pvp' => ['floor' => ['best', 'raid']]]);
     }
 
-    public function testInventoryCheckTakesTheFloorAndLeaguesSetForPvp(): void
+    public function testInventoryListTakesTheFloorAndLeaguesSetForPvp(): void
     {
-        $this->application->addCommand($this->command('app:inventory:check'));
+        $this->application->addCommand($this->command('app:inventory:list'));
 
         $input = $this->applyTo(
-            'app:inventory:check',
+            'app:inventory:list',
             [],
             [
                 'pvp' => ['floor' => 'best', 'league' => ['great', 'ultra']],
@@ -152,11 +152,11 @@ final class ApplySettingsTest extends TestCase
         );
     }
 
-    public function testInventoryCheckTypedFloorWinsOverPvpFloor(): void
+    public function testInventoryListTypedFloorWinsOverPvpFloor(): void
     {
-        $this->application->addCommand($this->command('app:inventory:check'));
+        $this->application->addCommand($this->command('app:inventory:list'));
 
-        $input = $this->applyTo('app:inventory:check', ['--floor' => '3'], ['pvp' => ['floor' => 'best']]);
+        $input = $this->applyTo('app:inventory:list', ['--floor' => '3'], ['pvp' => ['floor' => 'best']]);
 
         self::assertSame('3', $input->getOption('floor'));
     }

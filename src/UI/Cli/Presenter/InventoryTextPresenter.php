@@ -6,6 +6,7 @@ namespace App\UI\Cli\Presenter;
 
 use App\Application\Inventory\ListInventory\InventoryLine;
 use App\Application\Inventory\ListInventory\ListInventoryResult;
+use App\Domain\Pvp\Model\TradeOdds;
 use App\Infrastructure\Naming\SpeciesNameResolver;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -15,6 +16,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  */
 final readonly class InventoryTextPresenter
 {
+    private const string UNBEATEN = '✓';
+
     public function __construct(
         private SpeciesNameResolver $names,
         private StandingFormatter $standings,
@@ -25,7 +28,11 @@ final readonly class InventoryTextPresenter
         $io->text(\sprintf('Account <options=bold>%s</>', $result->account));
 
         if ([] === $result->lines) {
-            $io->text('Nothing kept yet; "inventory:add" keeps a Pokémon for a league.');
+            $io->text(
+                $result->upgradable
+                    ? \sprintf('<fg=green>No trade at floor %s can improve anything kept here.</>', $result->floor)
+                    : 'Nothing kept here; "inventory:add" keeps a Pokémon for a league.',
+            );
 
             return;
         }
@@ -36,17 +43,53 @@ final readonly class InventoryTextPresenter
             $byLeague[$line->entry->league->label()][] = $line;
         }
 
+        $floor = $result->floor;
+        $headers = ['Pokémon', 'IVs', 'Ranked as', 'League rank', 'IV rank'];
+
+        // Without a floor the column would only repeat the IV rank.
+        if (null !== $floor) {
+            $headers[] = \sprintf('Floor %s', $floor);
+        }
+
         foreach ($byLeague as $label => $lines) {
             $io->section($label);
-            $io->table(
-                ['Pokémon', 'IVs', 'Ranked as', 'League rank', 'IV rank'],
-                array_map(
-                    /** @return list<string> */
-                    fn(InventoryLine $line): array => $this->row($line, $locale),
-                    $lines,
+            $io->table($headers, array_map(
+                /** @return list<string> */
+                fn(InventoryLine $line): array => (
+                    null === $floor ? $this->row($line, $locale) : [...$this->row($line, $locale), self::trade($line)]
                 ),
-            );
+                $lines,
+            ));
         }
+
+        if (null !== $floor) {
+            $io->text(\sprintf(
+                '<comment>%s = no trade at floor %s beats it; otherwise 1/x = one trade in x does, and how many of the spreads it can roll would — in yellow rarer than 1/%d.</comment>',
+                self::UNBEATEN,
+                $floor,
+                TradeOdds::LONG_SHOT,
+            ));
+        }
+    }
+
+    /**
+     * A tick when no spread of the floor beats it, else the chance one trade does better
+     * and how many spreads would: "1/121 · 11 better", yellow when a long shot; empty when
+     * it cannot be weighed.
+     */
+    private static function trade(InventoryLine $line): string
+    {
+        $odds = $line->odds;
+
+        return match (true) {
+            null === $odds => '',
+            !$odds->canBeBeaten() => \sprintf('<fg=green>%s</>', self::UNBEATEN),
+            default => \sprintf(
+                $odds->isLongShot() ? '<fg=yellow>1/%d · %d better</>' : '1/%d · %d better',
+                $odds->oneIn(),
+                $odds->beatenBy,
+            ),
+        };
     }
 
     /**

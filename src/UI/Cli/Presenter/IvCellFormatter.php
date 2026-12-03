@@ -37,12 +37,11 @@ final readonly class IvCellFormatter
             $given = (string) $iv;
 
             $lines[] = \sprintf(
-                '%s  <options=bold>#%d / %d</>%s — %.2f %% — %s',
+                '%s  <options=bold>#%d / %d</>%s — %s',
                 $isBest ? $this->asUnbeatable($given) : $given,
                 $outcome->spread->position,
                 $outcome->spread->total,
                 $this->withinFloor($outcome, $floor),
-                $outcome->spread->percentOfBest,
                 $this->cpAndLevel($outcome->spread, $outcome),
             );
         }
@@ -54,12 +53,7 @@ final readonly class IvCellFormatter
                 '%s  %s — %s',
                 $this->asUnbeatable((string) $outcome->best->iv),
                 $floor->restricts()
-                    ? \sprintf(
-                        'best above floor %d, #%d — %.2f %%',
-                        $floor->minimum,
-                        $outcome->best->position,
-                        $outcome->best->percentOfBest,
-                    )
+                    ? \sprintf('best above floor %d, #%d', $floor->minimum, $outcome->best->position)
                     : 'best',
                 $this->cpAndLevel($outcome->best, $outcome),
             );

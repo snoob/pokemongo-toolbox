@@ -39,16 +39,15 @@ final class IvRankCalculatorTest extends TestCase
         self::assertSame(IvSpread::COMBINATIONS, $spread->total);
         self::assertSame(1478, $spread->cp->value);
         self::assertSame('19', (string) $spread->level);
-        self::assertEqualsWithDelta(98.02, $spread->percentOfBest, 0.01);
+        self::assertEqualsWithDelta(0.9802, $spread->statProduct / $ranking->best()->statProduct, 0.0001);
     }
 
-    public function testTheBestSpreadIsTheHundredPercentReference(): void
+    public function testTheBestSpreadIsRankOne(): void
     {
         $best = $this->calculator->rank($this->gengar(), League::Ultra, PokemonLevel::regularCap())->best();
 
         self::assertSame(1, $best->position);
         self::assertTrue($best->isPerfect());
-        self::assertEqualsWithDelta(100.0, $best->percentOfBest, 0.0001);
     }
 
     public function testEverySpreadGetsOneContiguousPositionWithNoGapOrDuplicate(): void

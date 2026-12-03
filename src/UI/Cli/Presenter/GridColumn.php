@@ -67,7 +67,10 @@ final readonly class GridColumn
         }
 
         $mark = $bestPosition === $spread->position ? self::BEST_MARK : ' ';
-        $cell = \sprintf('%s #%d  %.2f %%', $mark, $spread->position, $spread->percentOfBest);
+        $odds = $outcome->tradeOdds;
+        $cell = $floor->restricts() && null !== $odds?->position
+            ? \sprintf('%s #%d · #%d / %d', $mark, $spread->position, $odds->position, $odds->total)
+            : \sprintf('%s #%d', $mark, $spread->position);
 
         return $floor->restricts() && false === $outcome->tradeOdds?->canBeBeaten()
             ? \sprintf('<fg=green>%s</>', $cell)

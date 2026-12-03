@@ -17,11 +17,11 @@ Gengar — #94
 
   League          Species rank                                IVs
  --------------- ------------------------------------------- ---------------------------------------------
-  Great League    #615 / 1146  (score 73.0)                   1/15/14   #131 / 4096 — 98.02 % — CP 1478 at level 19
+  Great League    #615 / 1146  (score 73.0)                   1/15/14   #131 / 4096 — CP 1478 at level 19
                   Shadow Claw → Shadow Punch* / Dark Pulse*   0/13/13   best — CP 1498 at level 19.5
-  Ultra League    #479 / 844  (score 73.4)                    1/15/14   #23 / 4096 — 98.83 % — CP 2490 at level 34
+  Ultra League    #479 / 844  (score 73.4)                    1/15/14   #23 / 4096 — CP 2490 at level 34
                   Shadow Claw → Shadow Punch* / Dark Pulse*   0/15/14   best — CP 2500 at level 34.5
-  Master League   unranked                                    1/15/14   #304 / 4096 — 94.93 % — CP 3079
+  Master League   unranked                                    1/15/14   #304 / 4096 — CP 3079
                                                               15/15/15  best — CP 3254
 
  * = exclusive move, unlocked with an Elite TM.
@@ -137,9 +137,9 @@ Gallade — #475
 
   League              Species rank                             IVs                                                  Ralts CP
  ------------------- ---------------------------------------- ---------------------------------------------------- -----------------
-  Great League        #377 / 1153  (score 79.0)                1/15/14  #6 / 4096 — 99.46 % — CP 1498 at level 18   234 CP (lvl 18)
+  Great League        #377 / 1153  (score 79.0)                1/15/14  #6 / 4096 — CP 1498 at level 18   234 CP (lvl 18)
                       Psycho Cut → Leaf Blade / Sacred Sword   0/15/15  best — CP 1496 at level 18                  233 CP (lvl 18)
-  Mega Great League   #439 / 1210  (score 77.4)                1/15/14  #6 / 4096 — 99.46 % — CP 1498 at level 18   234 CP (lvl 18)
+  Mega Great League   #439 / 1210  (score 77.4)                1/15/14  #6 / 4096 — CP 1498 at level 18   234 CP (lvl 18)
                       Psycho Cut → Leaf Blade / Sacred Sword   0/15/15  best — CP 1496 at level 18                  233 CP (lvl 18)
 
 Gallade (Mega, level 3) — #475
@@ -147,7 +147,7 @@ Gallade (Mega, level 3) — #475
 
   League              Species rank                           IVs                                                    Ralts CP
  ------------------- -------------------------------------- ------------------------------------------------------ -----------------
-  Mega Great League   #636 / 1210  (score 72.7)              1/15/14  #145 / 4096 — 97.93 % — CP 1482 at level 12   156 CP (lvl 12)
+  Mega Great League   #636 / 1210  (score 72.7)              1/15/14  #145 / 4096 — CP 1482 at level 12   156 CP (lvl 12)
                       Low Kick → Sacred Sword / Leaf Blade   4/15/15  best — CP 1500 at level 12                    163 CP (lvl 12)
 …
  Ralts CP = what to power Ralts up to before evolving.
@@ -172,7 +172,7 @@ $ pogo pvp altaria 0/8/15 --floor=0 -l great -l mega-great
 Altaria (Mega, level 3) — #334
   League              Species rank                                IVs                                                    Altaria CP
  ------------------- ------------------------------------------- ------------------------------------------------------ ------------------
-  Mega Great League   #260 / 1212  (score 80.5)                   0/8/15  #1 / 4096 — 100.00 % — CP 1500 at level 18    1476 CP (lvl 29)
+  Mega Great League   #260 / 1212  (score 80.5)                   0/8/15  #1 / 4096 — CP 1500 at level 18    1476 CP (lvl 29)
                       Dragon Breath → Moonblast* / Flamethrower
 
  Altaria CP = what to power Altaria up to before evolving.
@@ -204,8 +204,8 @@ Any other floor is a number: `--floor=3`.
 $ pogo pvp azurill 5/15/14 --floor=best --league=great
 …
   League         Species rank                     IVs                                                                              Azurill CP
-  Great League   #29 / 1154  (score 90.0)         5/15/14  #341 / 4096 · #4 / 1331 above floor 5 — 97.49 % — CP 1497 at level 42   299 CP (lvl 42)
-                 Bubble → Ice Beam / Play Rough   5/15/15  best above floor 5, #180 — 98.00 % — CP 1500 at level 42                300 CP (lvl 42)
+  Great League   #29 / 1154  (score 90.0)         5/15/14  #341 / 4096 · #4 / 1331 above floor 5 — CP 1497 at level 42   299 CP (lvl 42)
+                 Bubble → Ice Beam / Play Rough   5/15/15  best above floor 5, #180 — CP 1500 at level 42                300 CP (lvl 42)
 …
  IV floor considered: best (5).
 ```
@@ -247,11 +247,13 @@ computed per area some 10 to 20 kilometres across.
 pogo inventory:add minidraco great 0/15/15
 pogo inventory:add minidraco great 6@815   # by its rank, CP after @; refused if the Dragonair busts 1500
 pogo inventory:add gengar great 2/14/15 --shadow
+pogo inventory:add draco great 1/15/15 -u      # replaces the Dragonair kept, if worse
+pogo inventory:add draco -u                     # you evolved the Dratini you keep
 pogo inventory                          # every league, best first (= inventory:list)
-pogo inventory:list -l great --format=json
+pogo inventory:list -l great -l ultra --format=json
 pogo inventory:remove minidraco great 0/15/15   # as you added it; or its rank
 pogo inventory:remove minidraco         # several kept: pick one with the arrows
-pogo inventory:check                    # which a trade can still improve, and how likely
+pogo inventory -u                       # only what a trade can still improve, and how likely
 pogo inventory:add azurill great 5/15/14 -a snoob2555  # another account
 ```
 
@@ -262,21 +264,35 @@ Each Pokémon is kept for **one league**, the second argument; add it again to k
 for another. The Mega Editions are leagues of their own. A kept Pokémon is ranked as **the form of its
 family its league ranks best**, not as its last evolution: a Dratini kept for the Great
 League counts as a Dragonair, the same Dratini kept for the Ultra League as a Dragonite.
-When you add one, it is compared with what you already keep in that league that can
-become the same form, and the best of those is named if it beats the newcomer.
+
+**One Pokémon per line and league.** Adding the same form as one you keep, or a form one
+you keep can become, is refused. `-u, --upgrade` replaces it instead, but only by a better
+Pokémon, or by the same one evolved (same IVs); the refusal suggests `-u` only when it
+would work. A form *below* one you keep (a Dratini when you keep a Dragonite) is added
+beside it, with a warning when what you keep is better. Two kept Pokémon of a line are
+compared as the form the league ranks best from the more evolved one. With `-u` and no
+IVs, `inventory:add draco -u` evolves the kept Pokémon that can become a Dragonair,
+picked with the arrows if several can.
 
 **Removing** takes what `inventory:add` takes, each argument optional: whatever is
 left out widens the search. One match is removed; several are offered to pick from with
 the arrows, in the order of the list (with `-n`, they are listed and nothing is
 removed). A name alone finds the shadow form too; `-s` keeps only the shadow.
 
-**Checking what a trade can improve**: `inventory:check` weighs each kept Pokémon, as the
-form its league ranks best, against every spread a trade under your floor can roll. Each
-is as likely, so the share that beats it is the chance one trade does better: "0.8 %
-(11 / 1331)", with the best spread a trade can give. Those no trade can beat are named
-on one line — they are done, a wild catch under the floor included. The floor and the
-leagues default to what the wizard asks (`pvp.floor`, `pvp.league`); `--floor=lucky` or
-`-l great` weigh another trade or league.
+**What a trade can still improve**: under a floor, `inventory` weighs each kept Pokémon,
+as the form its league ranks best, against every spread a trade at that floor can roll.
+Each is as likely, so the share that beats it is the chance one trade does better. A
+"Floor best (5)" column ticks those no trade can beat — done, a wild catch under the
+floor included — and gives the others' chance and count, "1/121 · 11 better" (one
+trade in 121 does better), in yellow when rarer than 1/10. `-u, --upgradable` keeps only those a trade can still beat. The floor and
+the leagues default to what the wizard asks (`pvp.floor`, `pvp.league`); `--floor=lucky`
+or `-l great` weigh another trade or league; with no floor there is no column.
+
+**Your inventory, seen from `pvp`**: ranking a Pokémon also looks at the inventory of the
+account. A kept Pokémon of the same line, in a league shown, that nothing above the floor
+beats gets a green line in that league's IVs cell — "1/15/15  inventory (Dratini), #1
+— nothing beats it" — or an `inventory` row under several spreads. At floor 0 that is a rank 1 (or a tie with it); under
+`--floor=best` or `pvp.floor`, the best a Best Friend trade can roll, or better.
 
 **Several game accounts**: each has its own inventory, numbered on its own. `-a,
 --account` picks one; without it the commands use the `global.account` setting, else an
@@ -366,9 +382,10 @@ Every amount comes with what a Star Piece (+50%) adds, shown as `(+ …)`:
   forms caught in the wild pay more and are left out.
 - **GO Battle League**: a set with one win (3,600 + 3,600 at the end of the set), a set
   with five (3,600 + 7,200 + 3,600), and the end of the season from rank 20 to Legend.
-- **Gym berries**: a full gym, defender by defender. A berry pays 30 Stardust, then 60,
-  90… with no cap; a defender takes 10 berries, and switching quickly to the next one
-  keeps the streak. The *Gym of this size* column reads a smaller gym off its first rows.
+- **Gym berries**: one row per gym size, 1 to 6 defenders. A berry pays 30 Stardust, then
+  60, 90… with no cap; a defender takes 10 berries, and switching quickly to the next one
+  keeps the streak. Each row gives the berries fed, the total Stardust with and without a
+  Star Piece, and what the *last berry* pays (300, 600…, and with a Star Piece) to tell where the streak stands.
 
 These amounts come from observations in the game, not from a game file.
 

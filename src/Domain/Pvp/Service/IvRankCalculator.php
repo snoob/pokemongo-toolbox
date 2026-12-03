@@ -76,7 +76,6 @@ final readonly class IvRankCalculator
             ),
         );
 
-        $best = $ranked[0]['statProduct'];
         $total = \count($ranked);
         $spreads = [];
 
@@ -86,7 +85,6 @@ final readonly class IvRankCalculator
                 position: $index + 1,
                 total: $total,
                 statProduct: $entry['statProduct'],
-                percentOfBest: $best > 0.0 ? ($entry['statProduct'] / $best) * 100 : 100.0,
                 cp: $entry['cp'],
                 level: $entry['level'],
             );

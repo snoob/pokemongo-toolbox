@@ -65,7 +65,7 @@ final class InventoryOrderTest extends TestCase
             new Standing(
                 $form,
                 new SpeciesRank(League::Great, $speciesRank, 1154, 80.0),
-                new RankedSpread($iv, $ivRank, 4096, 1.0, 99.0, new Cp(1500), PokemonLevel::regularCap()),
+                new RankedSpread($iv, $ivRank, 4096, 1.0, new Cp(1500), PokemonLevel::regularCap()),
             ),
         );
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\UI\Cli\Presenter;
 
+use App\Application\Inventory\FindUnbeaten\UnbeatenEntry;
 use App\Application\Pvp\RankPokemon\BestForms;
 use App\Application\Pvp\RankPokemon\EvolutionRanking;
 use App\Application\Pvp\RankPokemon\RankPokemonResult;
@@ -24,14 +25,22 @@ final readonly class PvpRankGridPresenter
 {
     public function __construct(
         private SpeciesNameResolver $names,
+        private AlreadyKeptFormatter $kept,
     ) {}
 
     /**
      * @param non-empty-list<RankPokemonResult|RefusedSpread> $rows    one per spread, in the order typed
-     * @param non-empty-list<RankPokemonResult>               $results the rows that were ranked
+     * @param non-empty-list<RankPokemonResult>               $results  the rows that were ranked
+     * @param list<UnbeatenEntry>                            $unbeaten the kept Pokémon nothing above the floor
+     *                                                                 beats: a "kept" row under the spreads
      */
-    public function present(SymfonyStyle $io, array $rows, array $results, ?string $locale = null): void
-    {
+    public function present(
+        SymfonyStyle $io,
+        array $rows,
+        array $results,
+        ?string $locale = null,
+        array $unbeaten = [],
+    ): void {
         $first = $results[0];
 
         // Said before the table: a wrong guess must show before it is read as an answer.
@@ -77,6 +86,8 @@ final readonly class PvpRankGridPresenter
             ++$ranked;
         }
 
+        $table = [...$table, ...$this->kept->gridRows($unbeaten, array_keys($forms), $locale)];
+
         $io->newLine();
         $io->text(\sprintf(
             '<options=bold>%s</>%s',
@@ -101,7 +112,7 @@ final readonly class PvpRankGridPresenter
             $io->text(\sprintf('<comment>Green = no trade at floor %s beats it.</comment>', $first->floor));
         }
 
-        foreach (self::notes($first) as $note) {
+        foreach ([...AlreadyKeptFormatter::gridNotes($unbeaten, $first->floor), ...self::notes($first)] as $note) {
             $io->text(\sprintf('<comment>%s</comment>', $note));
         }
     }

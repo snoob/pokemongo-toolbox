@@ -16,7 +16,6 @@ final readonly class RankedSpread
         public int $position,
         public int $total,
         public float $statProduct,
-        public float $percentOfBest,
         public Cp $cp,
         public PokemonLevel $level,
     ) {}

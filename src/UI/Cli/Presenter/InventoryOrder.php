@@ -27,7 +27,14 @@ final readonly class InventoryOrder
 
         usort($lines, fn(InventoryLine $a, InventoryLine $b): int => $this->compare($a, $b, $locale));
 
-        return new ListInventoryResult($lines, $result->account, $result->species, $result->guessedFrom);
+        return new ListInventoryResult(
+            $lines,
+            $result->account,
+            $result->species,
+            $result->guessedFrom,
+            $result->floor,
+            $result->upgradable,
+        );
     }
 
     /**

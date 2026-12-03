@@ -35,16 +35,27 @@ final class Inventory
      */
     public function add(SpeciesId $species, IvSpread $iv, League $league, \DateTimeImmutable $at): InventoryEntry
     {
-        foreach ($this->entries as $entry) {
-            if ($entry->isSameAs($species, $iv, $league)) {
-                throw DuplicateEntry::of($entry);
-            }
-        }
+        $this->refuseDuplicate($species, $iv, $league);
 
         $entry = new InventoryEntry($this->nextId++, $species, $iv, $league, $at);
         $this->entries[] = $entry;
 
         return $entry;
+    }
+
+    /**
+     * The same form with the same IVs, already kept for that league, is most likely the
+     * same Pokémon typed twice.
+     *
+     * @throws DuplicateEntry
+     */
+    public function refuseDuplicate(SpeciesId $species, IvSpread $iv, League $league): void
+    {
+        foreach ($this->entries as $entry) {
+            if ($entry->isSameAs($species, $iv, $league)) {
+                throw DuplicateEntry::of($entry);
+            }
+        }
     }
 
     /**

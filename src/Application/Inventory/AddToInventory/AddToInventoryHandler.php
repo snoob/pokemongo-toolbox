@@ -5,16 +5,15 @@ declare(strict_types=1);
 namespace App\Application\Inventory\AddToInventory;
 
 use App\Application\Inventory\InventoryRanker;
-use App\Application\Inventory\KeptPokemon;
+use App\Application\Inventory\Kinship;
+use App\Application\Inventory\RelatedEntries;
+use App\Application\Inventory\RelatedEntry;
 use App\Application\Inventory\Standing;
 use App\Domain\Inventory\Exception\DuplicateEntry;
-use App\Domain\Inventory\Model\Inventory;
-use App\Domain\Inventory\Model\InventoryEntry;
 use App\Domain\Inventory\Port\InventoryRepository;
 use App\Domain\Pokemon\Model\IvPattern;
 use App\Domain\Pokemon\Model\IvSpread;
 use App\Domain\Pokemon\Model\Species;
-use App\Domain\Pokemon\Port\SpeciesCatalog;
 use App\Domain\Pokemon\Service\SpeciesResolver;
 use App\Domain\Pvp\Exception\EvolvesOverCap;
 use App\Domain\Pvp\Exception\IvMismatch;
@@ -30,18 +29,22 @@ final readonly class AddToInventoryHandler
 {
     public function __construct(
         private SpeciesResolver $resolver,
-        private SpeciesCatalog $catalog,
         private InventoryRepository $repository,
         private InventoryRanker $ranker,
         private ClockInterface $clock,
         private IvDeducer $deducer,
         private CpCalculator $cp,
+        private RelatedEntries $related,
     ) {}
 
     /**
-     * Nothing is written unless every check passes.
+     * Nothing is written unless every check passes. A league keeps one Pokémon per line:
+     * the same form, or one below it, is refused unless `upgrade` replaces it; a form
+     * below one kept is added beside it.
      *
      * @throws DuplicateEntry when that Pokémon is already kept for the league
+     * @throws AlreadyKept when the league keeps its line and `upgrade` cannot replace it
+     * @throws NothingToUpgrade when `upgrade` finds nothing of its line in the league
      * @throws RankOutOfRange when the rank names no spread of the form the league ranks best
      * @throws IvMismatch when no level gives that CP with those IVs
      * @throws EvolvesOverCap when the Pokémon is powered up past what its league allows
@@ -63,16 +66,75 @@ final readonly class AddToInventoryHandler
             $this->checkCp($species, $iv, $command->cp, $this->ranker->registering($species, $standing->form), $league);
         }
 
-        $inventory = $this->repository->load($command->account);
-        $entry = $inventory->add($species->id, $iv, $league, $this->clock->now());
-        $this->repository->save($command->account, $inventory);
-
         return new AddToInventoryResult(
             $species,
-            $this->compare($entry, $standing, $inventory),
+            $this->keep($command, $species, $iv, $standing),
             $command->account,
             $match->guessed ? $command->identifier : null,
         );
+    }
+
+    /**
+     * @throws DuplicateEntry
+     * @throws AlreadyKept
+     * @throws NothingToUpgrade
+     */
+    private function keep(
+        AddToInventoryCommand $command,
+        Species $species,
+        IvSpread $iv,
+        Standing $standing,
+    ): AddedEntry {
+        $league = $command->league;
+        $inventory = $this->repository->load($command->account);
+        $inventory->refuseDuplicate($species->id, $iv, $league);
+        $related = $this->related->of($species, $iv, $league, $inventory);
+        $replaced = $this->replaced($command, $species, $iv, $related);
+
+        foreach ($replaced as $entry) {
+            $inventory->remove($entry->entry->id);
+        }
+
+        $entry = $inventory->add($species->id, $iv, $league, $this->clock->now());
+        $this->repository->save($command->account, $inventory);
+
+        return new AddedEntry($entry, $standing, $replaced, $command->upgrade ? [] : $related);
+    }
+
+    /**
+     * What the newcomer replaces: with `upgrade`, every entry of its line, each beaten or
+     * the same Pokémon before it evolved; without, none, and the same form or one below it
+     * refuses the newcomer. Forms above it stay beside it.
+     *
+     * @param list<RelatedEntry> $related
+     *
+     * @throws AlreadyKept
+     * @throws NothingToUpgrade
+     *
+     * @return list<RelatedEntry>
+     */
+    private function replaced(AddToInventoryCommand $command, Species $species, IvSpread $iv, array $related): array
+    {
+        $league = $command->league;
+        $notUpgraded = array_values(array_filter($related, static fn(RelatedEntry $r): bool => !$r->isUpgradedBy($iv)));
+
+        if ([] !== $notUpgraded && ($command->upgrade || array_any($related, self::blocks(...)))) {
+            throw new AlreadyKept($species, $league, $notUpgraded, false);
+        }
+
+        if ($command->upgrade) {
+            return [] === $related ? throw new NothingToUpgrade($species, $league) : $related;
+        }
+
+        $blocking = array_values(array_filter($related, self::blocks(...)));
+
+        // Every one would be upgraded: `--upgrade` is worth suggesting.
+        return [] === $blocking ? [] : throw new AlreadyKept($species, $league, $blocking, true);
+    }
+
+    private static function blocks(RelatedEntry $related): bool
+    {
+        return Kinship::Above !== $related->kinship;
     }
 
     /**
@@ -97,49 +159,5 @@ final readonly class AddToInventoryHandler
         if (null !== $cap && $formCp->exceeds($cap)) {
             throw new EvolvesOverCap($cp, $level, $form, $formCp, $league);
         }
-    }
-
-    /**
-     * The new entry against the others of its league that can become the same form: the
-     * best of them is only worth naming when it beats the newcomer.
-     */
-    private function compare(InventoryEntry $added, Standing $standing, Inventory $inventory): AddedEntry
-    {
-        if (null === $standing->spread) {
-            return new AddedEntry($added, $standing);
-        }
-
-        $better = null;
-        $toBeat = $standing->spread->position;
-
-        foreach ($inventory->entries($added->league) as $entry) {
-            $kept = $this->keptAs($entry, $added, $standing);
-
-            if (null === $kept || $kept->spread->position >= $toBeat) {
-                continue;
-            }
-
-            $better = $kept;
-            $toBeat = $kept->spread->position;
-        }
-
-        return new AddedEntry($added, $standing, $better);
-    }
-
-    private function keptAs(InventoryEntry $entry, InventoryEntry $added, Standing $standing): ?KeptPokemon
-    {
-        if ($entry->id === $added->id) {
-            return null;
-        }
-
-        $species = $this->catalog->find($entry->species);
-
-        if (null === $species || !$this->ranker->canBecome($species, $standing->form)) {
-            return null;
-        }
-
-        $spread = $this->ranker->spreadAs($standing->form, $entry->iv, $entry->league);
-
-        return null === $spread ? null : new KeptPokemon($entry, $species, $spread);
     }
 }

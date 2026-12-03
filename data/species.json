@@ -1,5 +1,5 @@
 {
-    "generatedAt": "2026-10-18T19:39:39+00:00",
+    "generatedAt": "2026-11-23T23:51:15+00:00",
     "species": [
         {
             "id": "bulbasaur",
@@ -1811,6 +1811,27 @@
             "base": true,
             "types": [
                 "fairy"
+            ],
+            "evolutions": []
+        },
+        {
+            "id": "clefable_mega",
+            "dex": 36,
+            "forms": [
+                "mega"
+            ],
+            "atk": 253,
+            "def": 205,
+            "sta": 216,
+            "shadow": false,
+            "super": true,
+            "elite": [
+                "POUND"
+            ],
+            "base": false,
+            "types": [
+                "fairy",
+                "flying"
             ],
             "evolutions": []
         },
@@ -12251,7 +12272,7 @@
             "def": 216,
             "sta": 137,
             "shadow": true,
-            "super": false,
+            "super": true,
             "elite": [],
             "base": false,
             "types": [
@@ -17731,7 +17752,9 @@
             "sta": 172,
             "shadow": true,
             "super": false,
-            "elite": [],
+            "elite": [
+                "MAGNET_BOMB"
+            ],
             "base": true,
             "types": [
                 "electric",
@@ -17750,7 +17773,9 @@
             "sta": 172,
             "shadow": false,
             "super": false,
-            "elite": [],
+            "elite": [
+                "MAGNET_BOMB"
+            ],
             "base": false,
             "types": [
                 "electric",
@@ -22626,6 +22651,27 @@
                 "POLTERGEIST"
             ],
             "base": true,
+            "types": [
+                "ghost",
+                "fire"
+            ],
+            "evolutions": []
+        },
+        {
+            "id": "chandelure_mega",
+            "dex": 609,
+            "forms": [
+                "mega"
+            ],
+            "atk": 335,
+            "def": 227,
+            "sta": 155,
+            "shadow": true,
+            "super": true,
+            "elite": [
+                "POLTERGEIST"
+            ],
+            "base": false,
             "types": [
                 "ghost",
                 "fire"
@@ -32285,7 +32331,9 @@
             "sta": 225,
             "shadow": false,
             "super": false,
-            "elite": [],
+            "elite": [
+                "KOWTOW_CLEAVE"
+            ],
             "base": true,
             "types": [
                 "dark",

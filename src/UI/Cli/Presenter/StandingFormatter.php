@@ -34,7 +34,7 @@ final readonly class StandingFormatter
             return '<fg=gray>ineligible (CP too high)</>';
         }
 
-        $rank = \sprintf('#%d / %d — %.2f %%', $spread->position, $spread->total, $spread->percentOfBest);
+        $rank = \sprintf('#%d / %d', $spread->position, $spread->total);
 
         return $spread->isPerfect() ? \sprintf('<fg=green>%s</>', $rank) : $rank;
     }

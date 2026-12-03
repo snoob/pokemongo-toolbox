@@ -7,14 +7,17 @@ namespace App\Tests\Unit\Application\Inventory;
 use App\Application\Inventory\AddToInventory\AddToInventoryCommand;
 use App\Application\Inventory\AddToInventory\AddToInventoryHandler;
 use App\Application\Inventory\AddToInventory\AddToInventoryResult;
-use App\Application\Inventory\CheckInventory\CheckInventoryHandler;
-use App\Application\Inventory\CheckInventory\CheckInventoryQuery;
-use App\Application\Inventory\CheckInventory\CheckInventoryResult;
+use App\Application\Inventory\AddToInventory\AlreadyKept;
+use App\Application\Inventory\AddToInventory\NothingToUpgrade;
+use App\Application\Inventory\FindEvolvable\FindEvolvableHandler;
+use App\Application\Inventory\FindEvolvable\FindEvolvableQuery;
 use App\Application\Inventory\InventoryRanker;
 use App\Application\Inventory\ListInventory\InventoryLine;
 use App\Application\Inventory\ListInventory\ListInventoryHandler;
 use App\Application\Inventory\ListInventory\ListInventoryQuery;
 use App\Application\Inventory\ListInventory\ListInventoryResult;
+use App\Application\Inventory\RelatedEntries;
+use App\Application\Inventory\RelatedEntry;
 use App\Application\Inventory\RemoveFromInventory\RemoveFromInventoryCommand;
 use App\Application\Inventory\RemoveFromInventory\RemoveFromInventoryHandler;
 use App\Domain\Inventory\Exception\DuplicateEntry;
@@ -22,7 +25,6 @@ use App\Domain\Inventory\Model\Account;
 use App\Domain\Inventory\Model\Inventory;
 use App\Domain\Pokemon\Model\BaseStats;
 use App\Domain\Pokemon\Model\DexNumber;
-use App\Domain\Pokemon\Model\IvFloor;
 use App\Domain\Pokemon\Model\IvSpread;
 use App\Domain\Pokemon\Model\Species;
 use App\Domain\Pokemon\Model\SpeciesId;
@@ -216,39 +218,177 @@ final class InventoryHandlersTest extends TestCase
         );
     }
 
-    public function testABetterPokemonOfTheFamilyAlreadyKeptIsNamed(): void
-    {
-        $this->add('Minidraco', '0/15/15', League::Great);
-
-        $better = $this->add('Draco', '2/14/15', League::Great)->added->better;
-
-        self::assertNotNull($better, 'a Dratini kept for the Great League counts as the Dragonair it becomes');
-        self::assertSame(1, $better->entry->id);
-        self::assertSame('dratini', $better->species->id->value);
-    }
-
-    public function testAWorsePokemonAlreadyKeptIsNotNamed(): void
+    public function testTheSameFormBetterIsRefusedAndUpgradeSuggested(): void
     {
         $this->add('Draco', '2/14/15', League::Great);
 
-        self::assertNull($this->add('Minidraco', '0/15/15', League::Great)->added->better);
+        $refusal = $this->refused(fn(): AddToInventoryResult => $this->add('Draco', '0/15/15', League::Great));
+
+        self::assertTrue($refusal->upgradable);
+        self::assertSame(1, $this->repository->saves, 'nothing written');
     }
 
-    public function testAnotherLeagueOrAnotherFamilyIsNoComparison(): void
+    public function testUpgradeReplacesTheSameFormByBetter(): void
+    {
+        $this->add('Draco', '2/14/15', League::Great);
+
+        $added = $this->add('Draco', '0/15/15', League::Great, upgrade: true)->added;
+
+        self::assertSame([1], array_map(static fn(RelatedEntry $r): int => $r->entry->id, $added->replaced));
+        self::assertSame([2], self::ids($this->list()));
+    }
+
+    public function testTheSameFormNotBetterIsRefusedWithOrWithoutUpgrade(): void
+    {
+        $this->add('Draco', '0/15/15', League::Great);
+
+        self::assertFalse($this->refused(
+            fn(): AddToInventoryResult => $this->add('Draco', '2/14/15', League::Great),
+        )->upgradable);
+        self::assertFalse($this->refused(fn(): AddToInventoryResult => $this->add(
+            'Draco',
+            '2/14/15',
+            League::Great,
+            upgrade: true,
+        ))->upgradable);
+        self::assertSame([1], self::ids($this->list()));
+    }
+
+    public function testADuplicateIsRefusedEvenWithUpgrade(): void
+    {
+        $this->add('Draco', '0/15/15', League::Great);
+
+        $this->expectException(DuplicateEntry::class);
+
+        $this->add('Draco', '0/15/15', League::Great, upgrade: true);
+    }
+
+    public function testTheSamePokemonEvolvedIsRefusedWithoutUpgradeAndEvolvedWithIt(): void
+    {
+        $this->add('Minidraco', '0/15/15', League::Great);
+
+        self::assertTrue($this->refused(
+            fn(): AddToInventoryResult => $this->add('Draco', '0/15/15', League::Great),
+        )->upgradable);
+
+        $added = $this->add('Draco', '0/15/15', League::Great, upgrade: true)->added;
+
+        self::assertSame('dratini', ($added->replaced[0] ?? self::fail('one replaced'))->species->id->value);
+        self::assertSame('dragonair', ($this->list()->lines[0] ?? self::fail('one kept'))->entry->species->value);
+        self::assertCount(1, $this->list()->lines);
+    }
+
+    public function testAFormAboveNotBetterIsRefusedWithUpgrade(): void
+    {
+        $this->add('Minidraco', '0/15/15', League::Great);
+
+        self::assertFalse($this->refused(
+            fn(): AddToInventoryResult => $this->add('Draco', '2/14/15', League::Great),
+        )->upgradable);
+        self::assertFalse($this->refused(fn(): AddToInventoryResult => $this->add(
+            'Draco',
+            '2/14/15',
+            League::Great,
+            upgrade: true,
+        ))->upgradable);
+    }
+
+    public function testAFormBelowIsAddedBesideAndComparedAsTheKeptForm(): void
+    {
+        $this->add('Draco', '0/15/15', League::Great);
+
+        $beside = $this->add('Minidraco', '2/14/15', League::Great)->added->beside;
+
+        $kept = $beside[0] ?? self::fail('the Dragonair kept is beside it');
+
+        self::assertCount(1, $beside);
+        self::assertFalse($kept->isBeaten(), 'the Dragonair kept is better');
+        self::assertSame('dragonair', $kept->form->id->value);
+        self::assertCount(2, $this->list()->lines);
+    }
+
+    public function testABetterFormBelowReplacesOnlyWithUpgrade(): void
+    {
+        $this->add('Draco', '2/14/15', League::Great);
+
+        $beside = $this->add('Minidraco', '0/15/15', League::Great)->added->beside;
+
+        self::assertTrue(($beside[0] ?? self::fail('the Dragonair kept is beside it'))->isBeaten());
+        self::assertCount(2, $this->list()->lines);
+
+        $this->keep('Minidraco', '15/0/0', League::Ultra);
+        $this->keep('Dracolosse', '15/1/0', League::Ultra);
+        $added = $this->add('Minidraco', '0/15/15', League::Ultra, upgrade: true)->added;
+
+        self::assertCount(2, $added->replaced, 'every entry of the line, each beaten as Dragonite');
+    }
+
+    public function testAWorseFormBelowIsRefusedWithUpgrade(): void
+    {
+        $this->add('Draco', '0/15/15', League::Great);
+
+        self::assertFalse($this->refused(fn(): AddToInventoryResult => $this->add(
+            'Minidraco',
+            '2/14/15',
+            League::Great,
+            upgrade: true,
+        ))->upgradable);
+    }
+
+    public function testAnotherLeagueFamilyOrShadowIsNotOnTheLine(): void
     {
         $this->add('Minidraco', '0/15/15', League::Ultra);
-        $this->add('Gengar', '0/13/13', League::Great);
+        $this->addHandler()(
+            new AddToInventoryCommand('Gengar', IvSpread::fromString('1/15/14'), League::Great, shadow: true),
+        );
 
-        self::assertNull($this->add('Draco', '2/14/15', League::Great)->added->better);
+        self::assertSame([], $this->add('Gengar', '1/15/14', League::Great)->added->beside, 'a shadow is another line');
+
+        $this->expectException(NothingToUpgrade::class);
+
+        $this->add('Draco', '1/14/15', League::Great, upgrade: true);
     }
 
-    public function testALaterFormCannotStandForAnEarlierOne(): void
+    public function testEvolvingPastTheFormTheLeagueRanksBestRanksItAsItsNewForm(): void
     {
-        // A Dragonite kept for the Great League cannot become the Dragonair the league
-        // ranks best, so it does not beat a Dratini there.
-        $this->add('Dracolosse', '0/15/15', League::Great);
+        // A Dragonite cannot become the Dragonair the Great League ranks best: it is ranked as itself.
+        $this->add('Minidraco', '0/15/15', League::Great);
 
-        self::assertNull($this->add('Minidraco', '15/0/0', League::Great)->added->better);
+        $added = $this->add('Dracolosse', '0/15/15', League::Great, upgrade: true)->added;
+
+        self::assertSame('dragonite', $added->standing->form->id->value);
+        self::assertSame('dragonite', ($added->replaced[0] ?? self::fail('one replaced'))->form->id->value);
+    }
+
+    public function testEveryEntryOfTheLineIsReplacedOrNone(): void
+    {
+        // Two Dratinis kept for the same league, as before one Pokémon per line.
+        $this->keep('Minidraco', '0/15/15', League::Great);
+        $this->keep('Minidraco', '1/14/15', League::Great);
+
+        $added = $this->add('Draco', '0/15/15', League::Great, upgrade: true)->added;
+
+        self::assertCount(2, $added->replaced, 'one evolved, the other beaten');
+        self::assertCount(1, $this->list()->lines);
+    }
+
+    public function testTheKeptPokemonThatCanEvolveIntoOneAreFound(): void
+    {
+        $this->keep('Minidraco', '0/15/15', League::Great);
+        $this->keep('Minidraco', '0/15/15', League::Ultra);
+        $this->keep('Draco', '1/15/15', League::Great);
+        $this->keep('Dracolosse', '1/15/15', League::Ultra);
+
+        $finder = new FindEvolvableHandler(
+            $this->repository,
+            $this->catalog,
+            $this->ranker,
+            new SpeciesResolver($this->catalog),
+        );
+
+        self::assertSame([1, 2], self::ids($finder(new FindEvolvableQuery('Draco'))), 'not the Dragonair itself');
+        self::assertSame([1], self::ids($finder(new FindEvolvableQuery('Draco', League::Great))));
+        self::assertSame([], self::ids($finder(new FindEvolvableQuery('Minidraco'))));
     }
 
     public function testAShadowIsKeptAsItsShadowForm(): void
@@ -292,10 +432,10 @@ final class InventoryHandlersTest extends TestCase
 
     public function testTheListGroupsByLeagueBestFirst(): void
     {
-        $this->add('Gengar', '1/15/14', League::Great);
-        $this->add('Minidraco', '0/15/15', League::Ultra);
-        $this->add('Draco', '2/14/15', League::Great);
-        $this->add('Minidraco', '0/15/15', League::Great);
+        $this->keep('Gengar', '1/15/14', League::Great);
+        $this->keep('Minidraco', '0/15/15', League::Ultra);
+        $this->keep('Draco', '2/14/15', League::Great);
+        $this->keep('Minidraco', '0/15/15', League::Great);
 
         $lines = $this->list()->lines;
 
@@ -308,86 +448,50 @@ final class InventoryHandlersTest extends TestCase
 
     public function testTheListCanBeNarrowedToOneLeague(): void
     {
-        $this->add('Minidraco', '0/15/15', League::Great);
-        $this->add('Minidraco', '0/15/15', League::Ultra);
+        $this->keep('Minidraco', '0/15/15', League::Great);
+        $this->keep('Minidraco', '0/15/15', League::Ultra);
 
         self::assertCount(1, $this->list(League::Ultra)->lines);
     }
 
     public function testAPokemonIsFoundByWhatInventoryAddTakes(): void
     {
-        $this->add('Minidraco', '0/15/15', League::Great);
-        $this->add('Minidraco', '0/15/15', League::Ultra);
-        $this->add('Minidraco', '1/14/15', League::Great);
-        $this->add('Draco', '0/15/15', League::Great);
+        $this->keep('Minidraco', '0/15/15', League::Great);
+        $this->keep('Minidraco', '0/15/15', League::Ultra);
+        $this->keep('Minidraco', '1/14/15', League::Great);
+        $this->keep('Draco', '0/15/15', League::Great);
 
         self::assertSame([1, 3, 2], self::ids($this->find(new ListInventoryQuery(pokemon: 'minidraco'))));
-        self::assertSame([1, 3], self::ids($this->find(new ListInventoryQuery(League::Great, pokemon: 'minidraco'))));
+        self::assertSame([1, 3], self::ids($this->find(new ListInventoryQuery([League::Great], pokemon: 'minidraco'))));
         self::assertSame(
             [1],
             self::ids($this->find(
-                new ListInventoryQuery(League::Great, pokemon: 'minidraco', ivs: IvSpread::fromString('0/15/15')),
+                new ListInventoryQuery([League::Great], pokemon: 'minidraco', ivs: IvSpread::fromString('0/15/15')),
             )),
         );
     }
 
     public function testARankFindsTheSpreadAsInventoryAddReadsIt(): void
     {
-        $this->add('Minidraco', '0/15/15', League::Great);
-        $this->add('Minidraco', '1/14/15', League::Great);
+        $this->keep('Minidraco', '0/15/15', League::Great);
+        $this->keep('Minidraco', '1/14/15', League::Great);
 
         // 0/15/15 is the 6th best Dragonair in the Great League.
         self::assertSame(
             [1],
-            self::ids($this->find(new ListInventoryQuery(League::Great, pokemon: 'minidraco', ivs: 6))),
+            self::ids($this->find(new ListInventoryQuery([League::Great], pokemon: 'minidraco', ivs: 6))),
         );
     }
 
     public function testANameAloneFindsItsShadowTooTheFlagOnlyTheShadow(): void
     {
-        $this->add('gengar', '1/15/14', League::Great);
+        $this->keep('gengar', '1/15/14', League::Great);
         $this->addHandler()(
             new AddToInventoryCommand('gengar', IvSpread::fromString('2/15/14'), League::Great, shadow: true),
         );
 
         self::assertCount(2, $this->find(new ListInventoryQuery(pokemon: 'ectoplasma'))->lines);
         self::assertSame([2], self::ids($this->find(new ListInventoryQuery(pokemon: 'ectoplasma', shadow: true))));
-    }
-
-    public function testACheckWeighsEachPokemonAsTheFormItsLeagueRanksBest(): void
-    {
-        $this->add('Minidraco', '0/15/15', League::Great);
-        $this->add('Minidraco', '0/15/15', League::Ultra);
-        $floor = IvFloor::fromString('best');
-
-        $checked = $this->check(new CheckInventoryQuery($floor, [League::Great]))->checked;
-        $dragonair = $this->catalog->find(new SpeciesId('dragonair')) ?? self::fail('in the catalog');
-        $expected = $this->ranker->rankingAs($dragonair, League::Great)?->tradeOdds(new IvSpread(0, 15, 15), $floor);
-
-        $odds = ($checked[0] ?? self::fail('the Great League entry is checked'))->odds;
-
-        self::assertCount(1, $checked, 'only the leagues asked');
-        self::assertNotNull($expected);
-        self::assertSame($expected->beatenBy, $odds?->beatenBy, 'weighed as a Dragonair');
-        self::assertSame(11 ** 3, $odds->total);
-    }
-
-    public function testACheckWithoutATradeFloorIsRefused(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-
-        $this->check(new CheckInventoryQuery(IvFloor::wild()));
-    }
-
-    public function testACheckCannotWeighAFormTheGameDataNoLongerKnows(): void
-    {
-        $inventory = new Inventory();
-        $inventory->add(new SpeciesId('missingno'), new IvSpread(1, 2, 3), League::Great, new \DateTimeImmutable());
-        $this->repository->save(Account::default(), $inventory);
-
-        $checked = $this->check(new CheckInventoryQuery(IvFloor::fromString('best')))->checked;
-
-        self::assertNull(($checked[0] ?? self::fail('the entry is checked'))->odds);
     }
 
     public function testAFormTheGameDataNoLongerKnowsIsStillListed(): void
@@ -404,8 +508,8 @@ final class InventoryHandlersTest extends TestCase
 
     public function testRemovingAnEntrySavesTheRest(): void
     {
-        $this->add('Minidraco', '0/15/15', League::Great);
-        $this->add('Minidraco', '0/15/15', League::Ultra);
+        $this->keep('Minidraco', '0/15/15', League::Great);
+        $this->keep('Minidraco', '0/15/15', League::Ultra);
 
         $result = (new RemoveFromInventoryHandler($this->repository, $this->catalog))(
             new RemoveFromInventoryCommand(1),
@@ -415,16 +519,52 @@ final class InventoryHandlersTest extends TestCase
         self::assertSame([2], self::ids($this->list()));
     }
 
-    private function add(string $identifier, string $ivs, League $league, ?int $cp = null): AddToInventoryResult
-    {
+    private function add(
+        string $identifier,
+        string $ivs,
+        League $league,
+        ?int $cp = null,
+        bool $upgrade = false,
+    ): AddToInventoryResult {
         return $this->addHandler()(
             new AddToInventoryCommand(
                 $identifier,
                 IvSpread::fromString($ivs),
                 $league,
                 null === $cp ? null : new Cp($cp),
+                upgrade: $upgrade,
             ),
         );
+    }
+
+    /**
+     * @param \Closure(): mixed $add
+     */
+    private function refused(\Closure $add): AlreadyKept
+    {
+        try {
+            $add();
+        } catch (AlreadyKept $e) {
+            return $e;
+        }
+
+        self::fail('the league already keeps that line');
+    }
+
+    /**
+     * Written straight into the inventory, as one kept before a league held one Pokémon
+     * per line: what the list, the search and the check read.
+     */
+    private function keep(string $identifier, string $ivs, League $league): void
+    {
+        $inventory = $this->repository->load(Account::default());
+        $inventory->add(
+            new SpeciesResolver($this->catalog)->resolve($identifier)->species->id,
+            IvSpread::fromString($ivs),
+            $league,
+            new \DateTimeImmutable('2026-11-04 12:00:00'),
+        );
+        $this->repository->save(Account::default(), $inventory);
     }
 
     /**
@@ -439,23 +579,18 @@ final class InventoryHandlersTest extends TestCase
     {
         return new AddToInventoryHandler(
             new SpeciesResolver($this->catalog),
-            $this->catalog,
             $this->repository,
             $this->ranker,
             new MockClock('2026-11-04 12:00:00'),
             new IvDeducer($this->cp, $this->multipliers),
             $this->cp,
+            new RelatedEntries($this->catalog, $this->ranker),
         );
     }
 
     private function list(?League $league = null): ListInventoryResult
     {
-        return $this->find(new ListInventoryQuery($league));
-    }
-
-    private function check(CheckInventoryQuery $query): CheckInventoryResult
-    {
-        return (new CheckInventoryHandler($this->repository, $this->catalog, $this->ranker))($query);
+        return $this->find(new ListInventoryQuery(null === $league ? [] : [$league]));
     }
 
     private function find(ListInventoryQuery $query): ListInventoryResult

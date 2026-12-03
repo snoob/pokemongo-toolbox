@@ -15,7 +15,25 @@ final readonly class GymFeeding
 
     public function berries(): int
     {
-        return array_sum(array_map(static fn(FedDefender $defender): int => $defender->berries, $this->defenders));
+        return $this->berriesUpTo(\count($this->defenders));
+    }
+
+    /**
+     * Berries a gym takes when only the first defenders are there to feed.
+     */
+    public function berriesUpTo(int $position): int
+    {
+        $total = 0;
+
+        foreach ($this->defenders as $defender) {
+            if ($defender->position > $position) {
+                continue;
+            }
+
+            $total += $defender->berries;
+        }
+
+        return $total;
     }
 
     public function stardust(): Stardust

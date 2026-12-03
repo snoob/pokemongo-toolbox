@@ -4,22 +4,22 @@ declare(strict_types=1);
 
 namespace App\UI\Cli\Command;
 
+use App\Application\Inventory\FindUnbeaten\UnbeatenEntry;
 use App\Application\Pvp\RankPokemon\RankedSpreads;
 use App\Application\Pvp\RankPokemon\RankPokemonResult;
 use App\Application\Pvp\RankPokemon\SpreadsRanker;
 use App\Domain\Pokemon\Exception\AmbiguousSpecies;
 use App\Domain\Pokemon\Exception\InvalidIv;
 use App\Domain\Pokemon\Exception\SpeciesNotFound;
-use App\Domain\Pokemon\Model\Species;
 use App\Domain\Pvp\Exception\IvMismatch;
-use App\Domain\Pvp\Model\IvDeduction;
 use App\Infrastructure\Json\JsonValue;
 use App\Infrastructure\Naming\InputLocale;
-use App\Infrastructure\Naming\SpeciesNameResolver;
+use App\UI\Cli\Input\AccountOption;
 use App\UI\Cli\Input\FloorOption;
 use App\UI\Cli\Input\PokemonCompletion;
 use App\UI\Cli\Input\RankPokemonQueryFactory;
-use App\UI\Cli\Presenter\IvDeductionFormatter;
+use App\UI\Cli\Presenter\AlreadyKeptLookup;
+use App\UI\Cli\Presenter\PvpRankErrorPresenter;
 use App\UI\Cli\Presenter\PvpRankGridPresenter;
 use App\UI\Cli\Presenter\PvpRankJsonPresenter;
 use App\UI\Cli\Presenter\PvpRankTextPresenter;
@@ -38,18 +38,16 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 )]
 final class PvpRankCommand extends Command
 {
-    private const int LISTED_CANDIDATES = 10;
-
     public function __construct(
         private readonly SpreadsRanker $ranker,
         private readonly PvpRankTextPresenter $text,
         private readonly PvpRankJsonPresenter $json,
         private readonly PvpRankGridPresenter $grid,
-        private readonly SpeciesNameResolver $names,
+        private readonly PvpRankErrorPresenter $errors,
         private readonly InputLocale $inputLocale,
         private readonly RankPokemonQueryFactory $queries,
-        private readonly IvDeductionFormatter $deductions,
         private readonly PokemonCompletion $completion,
+        private readonly AlreadyKeptLookup $kept,
     ) {
         parent::__construct();
     }
@@ -89,6 +87,7 @@ final class PvpRankCommand extends Command
                 'Rank the megas at Mega Level 4 (Super Mega: +2 levels)',
             );
         FloorOption::addTo($this);
+        AccountOption::addTo($this);
         $this
             ->addOption('best-buddy', 'b', InputOption::VALUE_NONE, 'Allow level 51 (Best Buddy)')
             ->addOption('format', 'f', InputOption::VALUE_REQUIRED, 'Output format: text or json', 'text')
@@ -114,6 +113,9 @@ final class PvpRankCommand extends Command
 
                   wild 0 · good 1 · great 2 · ultra 3 (friend trades) · weather 4 (boosted catch)
                   best 5 (Best Friend trade) · shadow, giovanni 6 · raid, egg, research 10 · lucky 12
+
+                The inventory of --account is looked at too: a kept Pokémon of the same line that
+                nothing above the floor beats is named after the tables — a rank 1 at floor 0.
                 HELP);
     }
 
@@ -126,11 +128,7 @@ final class PvpRankCommand extends Command
             $queries = $this->queries->all($input);
             $spreads = ($this->ranker)($queries);
         } catch (IvMismatch $e) {
-            $io->error($e->getMessage());
-
-            if ([] !== $e->candidates) {
-                $io->listing($this->candidates($e->candidates));
-            }
+            $this->errors->mismatch($io, $e);
 
             return Command::INVALID;
         } catch (InvalidIv|\InvalidArgumentException $e) {
@@ -142,14 +140,7 @@ final class PvpRankCommand extends Command
 
             return Command::FAILURE;
         } catch (AmbiguousSpecies $e) {
-            $io->error(\sprintf('"%s" matches several forms.', $e->identifier));
-            $locale = JsonValue::asString($input->getOption('locale'));
-
-            $io->listing(array_map(fn(Species $s): string => \sprintf(
-                '%s (%s)',
-                $this->names->name($s, $locale),
-                $s->id->value,
-            ), $e->candidates));
+            $this->errors->ambiguous($io, $e, JsonValue::asString($input->getOption('locale')));
 
             return Command::FAILURE;
         }
@@ -172,14 +163,16 @@ final class PvpRankCommand extends Command
             $results[0]->asked,
         );
 
-        $this->render($input, $output, $io, $spreads, $results, $locale);
+        $unbeaten = $this->kept->find($input, $io, $results[0]);
+        $this->render($input, $output, $io, $spreads, $results, $locale, $unbeaten);
 
         // A refused spread still fails the run, so a script sees it.
         return [] === $spreads->refused() ? Command::SUCCESS : Command::INVALID;
     }
 
     /**
-     * @param non-empty-list<RankPokemonResult> $results the spreads that were ranked
+     * @param non-empty-list<RankPokemonResult> $results  the spreads that were ranked
+     * @param list<UnbeatenEntry>               $unbeaten what the inventory keeps that the floor cannot beat
      */
     private function render(
         InputInterface $input,
@@ -188,12 +181,15 @@ final class PvpRankCommand extends Command
         RankedSpreads $spreads,
         array $results,
         ?string $locale,
+        array $unbeaten,
     ): void {
         $single = 1 === \count($spreads->rows);
 
         if ('json' === $input->getOption('format')) {
             $output->writeln(
-                $single ? $this->json->present($results[0], $locale) : $this->json->presentAll($spreads->rows, $locale),
+                $single
+                    ? $this->json->present($results[0], $locale, $unbeaten)
+                    : $this->json->presentAll($spreads->rows, $locale, $unbeaten),
             );
 
             return;
@@ -202,25 +198,7 @@ final class PvpRankCommand extends Command
         // Several spreads only compare side by side: the full tables would repeat once
         // per spread.
         $single
-            ? $this->text->present($io, $results[0], $locale)
-            : $this->grid->present($io, $spreads->rows, $results, $locale);
-    }
-
-    /**
-     * Two unknown IVs can leave dozens of spreads: the first few say enough.
-     *
-     * @param list<IvDeduction> $candidates
-     *
-     * @return list<string>
-     */
-    private function candidates(array $candidates): array
-    {
-        $lines = array_map($this->deductions->candidate(...), \array_slice($candidates, 0, self::LISTED_CANDIDATES));
-
-        if (\count($candidates) > self::LISTED_CANDIDATES) {
-            $lines[] = \sprintf('… and %d more', \count($candidates) - self::LISTED_CANDIDATES);
-        }
-
-        return $lines;
+            ? $this->text->present($io, $results[0], $locale, $unbeaten)
+            : $this->grid->present($io, $spreads->rows, $results, $locale, $unbeaten);
     }
 }

@@ -14,11 +14,11 @@ final readonly class SettingFamily
 {
     /**
      * Options a command takes from another family's settings, by command then option
-     * (decision 125): `inventory:check` weighs the trades of the account set up for
+     * (decisions 125 and 137): `inventory:list` weighs the trades of the account set up for
      * `pvp`, in the leagues played there — one answer in the wizard for both.
      */
     private const array BORROWED = [
-        'app:inventory:check' => ['floor' => 'pvp', 'league' => 'pvp'],
+        'app:inventory:list' => ['floor' => 'pvp', 'league' => 'pvp'],
     ];
 
     public static function of(Command $command, string $option, string $section): string

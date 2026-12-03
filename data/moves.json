@@ -1,5 +1,5 @@
 {
-    "generatedAt": "2026-10-18T19:39:41+00:00",
+    "generatedAt": "2026-11-23T23:51:16+00:00",
     "moves": [
         {
             "id": "ACID",
@@ -1199,6 +1199,13 @@
             "mega": false
         },
         {
+            "id": "KOWTOW_CLEAVE",
+            "name": "Kowtow Cleave",
+            "power": 75,
+            "energy": 40,
+            "mega": false
+        },
+        {
             "id": "LAST_RESORT",
             "name": "Last Resort",
             "power": 90,
@@ -1388,6 +1395,13 @@
             "mega": false
         },
         {
+            "id": "MOONBLAST_PLUS",
+            "name": "Moonblast+",
+            "power": 80,
+            "energy": 50,
+            "mega": false
+        },
+        {
             "id": "MOONGEIST_BEAM",
             "name": "Moongeist Beam",
             "power": 135,
@@ -1451,6 +1465,13 @@
             "mega": false
         },
         {
+            "id": "NIGHT_SHADE_PLUS",
+            "name": "Night Shade+",
+            "power": 55,
+            "energy": 45,
+            "mega": true
+        },
+        {
             "id": "NIGHT_SLASH",
             "name": "Night Slash",
             "power": 50,
@@ -1484,6 +1505,13 @@
             "power": 45,
             "energy": 45,
             "mega": false
+        },
+        {
+            "id": "OMINOUS_WIND_PLUS",
+            "name": "Ominous Wind+",
+            "power": 50,
+            "energy": 40,
+            "mega": true
         },
         {
             "id": "ORIGIN_PULSE",
@@ -1994,6 +2022,13 @@
             "name": "Snipe Shot",
             "power": 65,
             "energy": 35,
+            "mega": false
+        },
+        {
+            "id": "SOAK",
+            "name": "Soak",
+            "power": 6,
+            "energy": 0,
             "mega": false
         },
         {

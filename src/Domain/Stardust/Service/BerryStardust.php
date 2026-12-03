@@ -35,13 +35,15 @@ final readonly class BerryStardust
 
         for ($position = 1; $position <= self::MAX_DEFENDERS; ++$position) {
             $stardust = Stardust::none();
+            $berryReward = Stardust::none();
 
             for ($berry = 1; $berry <= self::BERRIES_PER_DEFENDER; ++$berry) {
                 ++$streak;
-                $stardust = $stardust->plus(Stardust::reward(self::STREAK_STEP * $streak));
+                $berryReward = Stardust::reward(self::STREAK_STEP * $streak);
+                $stardust = $stardust->plus($berryReward);
             }
 
-            $fed[] = new FedDefender($position, self::BERRIES_PER_DEFENDER, $stardust);
+            $fed[] = new FedDefender($position, self::BERRIES_PER_DEFENDER, $stardust, $berryReward);
         }
 
         return new GymFeeding($fed);

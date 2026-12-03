@@ -20,7 +20,15 @@ final readonly class InventoryJsonPresenter
         return json_encode(
             array_map(
                 /** @return array<string, mixed> */
-                fn(InventoryLine $line): array => ['account' => $result->account->name, ...$this->line($line, $locale)],
+                fn(InventoryLine $line): array => [
+                    'account' => $result->account->name,
+                    ...$this->line($line, $locale),
+                    'beatenWithinFloor' => $line->odds?->beatenBy,
+                    'spreadsWithinFloor' => $line->odds?->total,
+                    'bestWithinFloor' => null === $line->odds
+                        ? null
+                        : ['iv' => (string) $line->odds->best->iv, 'position' => $line->odds->best->position],
+                ],
                 $result->lines,
             ),
             \JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR,
@@ -54,7 +62,6 @@ final readonly class InventoryJsonPresenter
                 : [
                     'position' => $spread->position,
                     'total' => $spread->total,
-                    'percentOfBest' => round($spread->percentOfBest, 2),
                     'cp' => $spread->cp->value,
                     'level' => $spread->level->value,
                 ],

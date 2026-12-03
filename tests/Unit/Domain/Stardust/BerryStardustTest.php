@@ -38,5 +38,21 @@ final class BerryStardustTest extends TestCase
 
         self::assertSame(13_950, $three->amount);
         self::assertSame(20_925, $three->withStarPiece);
+        self::assertSame(
+            30,
+            new BerryStardust()
+                ->feedFullGym()
+                ->berriesUpTo(3),
+        );
+    }
+
+    public function testTheLastBerryOfEachDefenderTopsTheStreak(): void
+    {
+        $gym = new BerryStardust()->feedFullGym();
+
+        self::assertSame(
+            [300, 600, 900, 1200, 1500, 1800],
+            array_map(static fn(FedDefender $defender): int => $defender->lastBerry->amount, $gym->defenders),
+        );
     }
 }

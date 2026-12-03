@@ -8,6 +8,9 @@
       <trans-unit id="4" resname="487"><source>487</source><target>Giratina</target></trans-unit>
       <trans-unit id="5" resname="26"><source>26</source><target>Raichu</target></trans-unit>
       <trans-unit id="6" resname="93"><source>93</source><target>Spectrum</target></trans-unit>
+      <trans-unit id="7" resname="147"><source>147</source><target>Minidraco</target></trans-unit>
+      <trans-unit id="8" resname="148"><source>148</source><target>Draco</target></trans-unit>
+      <trans-unit id="9" resname="149"><source>149</source><target>Dracolosse</target></trans-unit>
     </body>
   </file>
 </xliff>

@@ -239,7 +239,7 @@ Calcul local, sans réseau :
    égalités parfaites sont fréquentes (au plafond, 15/15/15 et 15/15/14 plafonnent aux
    mêmes PV, donc au même stat product au bit près) : les spreads sont alors
    interchangeables en jeu, et c'est celui que le joueur reconnaît qui l'emporte.
-3. Sortie par ligue : le **rang** des IVs demandés avec `% du rang 1`, CP et niveau,
+3. Sortie par ligue : le **rang** des IVs demandés (sans « % du rang 1 », décision 138), CP et niveau,
    **et le meilleur spread de la ligue** — celui qu'il faut chercher. Ce dernier est
    calculé même sans IVs fournis, et masqué en sortie texte quand les IVs demandés sont
    déjà le rang 1, puisque la ligne ne ferait que se répéter. En `--format=json` il est
@@ -266,7 +266,7 @@ comme un entier, ou par un alias de source : `wild` 0, `good` 1, `great` 2, `ult
   que sous un plancher non nul ; le JSON l'a toujours (`ivRankWithinFloor`, `ivFloor`),
   à `null` pour des IVs sous le plancher. Le JSON dit aussi combien de ces spreads les
   battent (`beatenWithinFloor`, sur `spreadsWithinFloor`), égalités de stat product
-  exclues comme dans `app:inventory:check` : zéro, plus la peine d'échanger, même pour une
+  exclues comme dans `app:inventory:list` sous un plancher : zéro, plus la peine d'échanger, même pour une
   capture sauvage sous le plancher.
 - **Le plancher 0 reste en vue.** Sous un plancher non nul, une ligne
   `0/15/15  best overall — CP …` suit celle du meilleur spread au-dessus du plancher :
@@ -297,11 +297,11 @@ compareraient pas.
  Marill — floor best (5)
  ---------- ------------------ ------------------ ...
   IVs        Great League       Ultra League
-             Azumarill #30      Azumarill #820
- ---------- ------------------ ------------------ ...
-  0/15/15    ★ #1  100.00 %       #1654  88.19 %
-  5/15/14      #341  97.49 %      #698  91.67 %
-  15/15/15     #2550  93.73 %   ★ #1  100.00 %
+             Azumarill #28           Azumarill #823
+ ---------- ----------------------- ---------------------- ...
+  0/15/15    ★ #1                      #1654
+  5/15/14      #341 · #4 / 1331        #698 · #601 / 1331
+  15/15/15     #2550 · #797 / 1331   ★ #1 · #1 / 1331
 ```
 
 Avec un PC par spread :
@@ -309,8 +309,8 @@ Avec un PC par spread :
 ```
   IVs                      Great League       Ultra League
                            Azumarill #29      Azumarill #821
-  0/15/15  CP 187 lvl 20   ★ #1  100.00 %       #1654  88.19 %
-  5/15/14  CP 410 lvl 48   powered up past      #698  91.67 %
+  0/15/15  CP 187 lvl 20   ★ #1                 #1654
+  5/15/14  CP 410 lvl 48   powered up past      #698 · #601 / 1331
   1/14/14@500              No level gives CP 500 with IVs 1/14/14; check the IVs and the CP.
 ```
 
@@ -319,8 +319,9 @@ Avec un PC par spread :
   en Super si Spectrum y est mieux classé. La colonne nomme la forme et son rang d'espèce,
   qui dit pourquoi elle l'est. Une ligue qu'aucune forme ne classe répond par la dernière
   forme affichée, une forme finale.
-- Une cellule donne le rang des IVs, sans « / 4096 » (toute espèce en a 4096), et le % du
-  rang 1. ★ marque le meilleur des spreads donnés dans la ligue ; sous un plancher non
+- Une cellule donne le rang des IVs, sans « / 4096 » (toute espèce en a 4096), et sous un
+  plancher non nul leur rang parmi les spreads qu'il laisse (« #4 / 1331 »), absent pour
+  des IVs sous le plancher. Pas de « % du rang 1 » (décision 138). ★ marque le meilleur des spreads donnés dans la ligue ; sous un plancher non
   nul, une cellule verte dit qu'aucun échange ne la bat (`TradeOdds`, égalités exclues).
 - Pas de moveset, de CP où s'arrêter, ni de forme intermédiaire : un spread seul les
   donne. Les notes se réduisent à ce qui change les chiffres : un plafond de niveau autre
@@ -345,8 +346,52 @@ Avec un PC par spread :
   calculé une fois par forme, ligue et plafond de niveau, et réutilisé
   (`IvRankingCache`). Plusieurs spreads coûtent à peu près autant qu'un seul.
 
+## Déjà gardé — l'inventaire consulté
+
+« Ce que je tiens là, ai-je déjà mieux en réserve ? Inutile de chasser ou d'échanger
+pour une ligue où je garde déjà ce que le plancher peut donner de mieux. » (décision 134)
+
+```
+  Great League   #93 / 1157  (score 88.0)   1/15/14  #17 / 4096 — CP 1495 at level 34
+                 Dragon Breath → …          1/15/15  best — CP 1499 at level 34
+                                            1/15/15  inventory (Dratini), #1 — nothing beats it
+```
+
+- **Une seule règle, le plancher** : une entrée gardée est signalée quand **aucun spread
+  au-dessus du plancher ne la bat** (`TradeOdds`, égalités de stat product exclues comme
+  dans `app:inventory:list` sous un plancher). Au plancher 0, c'est le rang 1 ou un spread à égalité avec
+  lui ; sous un plancher non nul, le meilleur du plancher ou mieux — une capture sauvage
+  meilleure que tout échange comprise. Le plancher est celui du classement : `--floor`
+  tapé ou `pvp.floor` réglé, c'est le même défaut d'option (décision 104).
+- **Quelles entrées** : celles des ligues affichées, sur la lignée de la forme tapée — la
+  même forme, une forme qui peut la devenir ou qu'elle peut devenir (`RelatedEntries`,
+  comme `inventory:add -u`, décision 133). Une autre branche (Noctali pour Aquali) ou
+  l'obscur d'une forme ordinaire ne comptent pas. Chacune se pèse comme la forme que sa
+  ligue classe le mieux depuis la plus évoluée des deux, au plafond 50, comme
+  l'inventaire, quels que soient `--best-buddy` et les IVs tapés : la question est ce que
+  je garde, pas ce que je tiens.
+- **Rien n'est dit sinon** : ni entrée gardée moins bonne, ni ligue sans entrée. Le
+  tableau répond déjà au reste ; `app:inventory:list -u` dit ce qu'un échange peut encore
+  améliorer.
+- **Compte** : `-a, --account`, défaut `global.account` (décision 118), comme
+  l'inventaire. Un inventaire illisible ne bloque pas le classement : un avertissement le
+  dit, sur la sortie d'erreur.
+- **Dans le tableau** : une ligne verte de plus dans la cellule IVs de la ligue, dans le
+  tableau de la forme comme laquelle l'entrée est pesée, avec la forme gardée entre
+  parenthèses quand elle diffère (« inventory (Dratini) »). Une entrée sans place —
+  ligue grisée par le PC, inéligible, forme non affichée — garde une ligne après les
+  notes (« Inventory — Great League: … »). Avec plusieurs spreads, une ligne `inventory`
+  sous les spreads de la grille, une cellule par ligue (« Dratini 1/15/15 #1 », rang
+  comme la forme pesée), expliquée par une note. En JSON, chaque résultat porte
+  `alreadyKept` : une liste de `{league, id, species, iv, form, position}`, vide sans
+  entrée.
+
 ## Tests attendus
 
+- déjà gardé : rang 1 signalé au plancher 0, un spread à égalité aussi, un rang 2 non ;
+  sous un plancher, le meilleur du plancher signalé, un moins bon non ; une forme en
+  dessous gardée pesée comme la forme évoluée ; autre branche, obscur et autre ligue
+  ignorés ; ligues limitées à celles affichées ;
 - CP connus de référence (ex. : Ectoplasma 15/15/15 niv. 40) → valeurs exactes ;
 - rang 1 en Great d'une espèce documentée (ex. : Azumarill 0/15/15-ish) ;
 - résolution des trois formes d'identifiant vers la même espèce ;

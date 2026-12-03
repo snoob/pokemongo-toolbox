@@ -24,7 +24,7 @@ final readonly class StardustInfoJsonPresenter
                 'battleSets' => array_map($this->battleSet(...), $result->battleSets),
                 'seasonEnd' => array_map($this->season(...), $result->seasonEnd),
                 'gym' => [
-                    'defenders' => $this->defenders($gym),
+                    'sizes' => $this->sizes($gym),
                     'berries' => $gym->berries(),
                     'stardust' => $this->amounts($gym->stardust()),
                 ],
@@ -62,29 +62,29 @@ final readonly class StardustInfoJsonPresenter
     }
 
     /**
-     * @return list<array{position: int, berries: int, stardust: array{amount: int, withStarPiece: int}, gymOfThisSize: array{amount: int, withStarPiece: int}}>
+     * @return list<array{defenders: int, berries: int, stardust: array{amount: int, withStarPiece: int}, lastBerry: array{amount: int, withStarPiece: int}}>
      */
-    private function defenders(GymFeeding $gym): array
+    private function sizes(GymFeeding $gym): array
     {
-        $defenders = [];
+        $sizes = [];
 
         foreach ($gym->defenders as $defender) {
-            $defenders[] = $this->defender($gym, $defender);
+            $sizes[] = $this->size($gym, $defender);
         }
 
-        return $defenders;
+        return $sizes;
     }
 
     /**
-     * @return array{position: int, berries: int, stardust: array{amount: int, withStarPiece: int}, gymOfThisSize: array{amount: int, withStarPiece: int}}
+     * @return array{defenders: int, berries: int, stardust: array{amount: int, withStarPiece: int}, lastBerry: array{amount: int, withStarPiece: int}}
      */
-    private function defender(GymFeeding $gym, FedDefender $defender): array
+    private function size(GymFeeding $gym, FedDefender $defender): array
     {
         return [
-            'position' => $defender->position,
-            'berries' => $defender->berries,
-            'stardust' => $this->amounts($defender->stardust),
-            'gymOfThisSize' => $this->amounts($gym->stardustUpTo($defender->position)),
+            'defenders' => $defender->position,
+            'berries' => $gym->berriesUpTo($defender->position),
+            'stardust' => $this->amounts($gym->stardustUpTo($defender->position)),
+            'lastBerry' => $this->amounts($defender->lastBerry),
         ];
     }
 

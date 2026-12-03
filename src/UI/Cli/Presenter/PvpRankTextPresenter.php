@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\UI\Cli\Presenter;
 
+use App\Application\Inventory\FindUnbeaten\UnbeatenEntry;
 use App\Application\Pvp\RankPokemon\EvolutionRanking;
 use App\Application\Pvp\RankPokemon\LeagueOutcome;
 use App\Application\Pvp\RankPokemon\RankPokemonResult;
@@ -25,10 +26,20 @@ final readonly class PvpRankTextPresenter
         private RankFooterNotes $notes,
         private IvDeductionFormatter $deductions,
         private OutOfReachRowFormatter $outOfReach,
+        private AlreadyKeptFormatter $kept,
     ) {}
 
-    public function present(SymfonyStyle $io, RankPokemonResult $result, ?string $locale = null): void
-    {
+    /**
+     * @param list<UnbeatenEntry> $unbeaten the kept Pokémon nothing above the floor beats:
+     *                                      each in its form's row for the league, the
+     *                                      rest after the notes
+     */
+    public function present(
+        SymfonyStyle $io,
+        RankPokemonResult $result,
+        ?string $locale = null,
+        array $unbeaten = [],
+    ): void {
         // Said before the tables: a wrong guess must show before it is read as an answer.
         if (null !== $result->guessedFrom) {
             $io->text(\sprintf(
@@ -43,19 +54,25 @@ final readonly class PvpRankTextPresenter
         }
 
         foreach ($result->evolutions as $ranking) {
-            $this->table($io, $ranking, $result, $locale);
+            $this->table($io, $ranking, $result, $locale, $unbeaten);
         }
 
         foreach ($this->notes->of($result, $locale) as $note) {
             $io->text(\sprintf('<comment>%s</comment>', $note));
         }
+
+        $this->kept->showUnplaced($io, $unbeaten, $result, $locale);
     }
 
+    /**
+     * @param list<UnbeatenEntry> $unbeaten
+     */
     private function table(
         SymfonyStyle $io,
         EvolutionRanking $ranking,
         RankPokemonResult $result,
         ?string $locale,
+        array $unbeaten,
     ): void {
         $species = $ranking->species();
 
@@ -75,7 +92,14 @@ final readonly class PvpRankTextPresenter
             $row = [
                 $outcome->league->label(),
                 $this->speciesRankCell($outcome, $species, $locale),
-                $this->ivCells->format($outcome, $result->iv, $result->floor),
+                $this->kept->withKept(
+                    $this->ivCells->format($outcome, $result->iv, $result->floor),
+                    $unbeaten,
+                    $species,
+                    $outcome,
+                    $result->floor,
+                    $locale,
+                ),
             ];
 
             if ($showsBaseForm) {

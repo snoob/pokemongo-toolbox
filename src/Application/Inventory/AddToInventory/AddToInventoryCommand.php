@@ -14,6 +14,7 @@ final readonly class AddToInventoryCommand
     /**
      * @param IvSpread|positive-int $ivs the spread, or its rank as the form the league ranks best
      * @param ?Cp $cp the CP shown in the game, to refuse a Pokémon powered up past what its league allows
+     * @param bool $upgrade replace what it beats of its line in the league, or the same Pokémon before it evolved
      */
     public function __construct(
         public string $identifier,
@@ -22,5 +23,6 @@ final readonly class AddToInventoryCommand
         public ?Cp $cp = null,
         public bool $shadow = false,
         public Account $account = new Account(Account::DEFAULT),
+        public bool $upgrade = false,
     ) {}
 }

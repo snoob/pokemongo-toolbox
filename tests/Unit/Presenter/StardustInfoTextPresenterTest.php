@@ -32,14 +32,8 @@ final class StardustInfoTextPresenterTest extends TestCase
     {
         $output = $this->render();
 
-        self::assertMatchesRegularExpression(
-            '/3\s+10\s+7,650\s+11,475 \(\+ 3,825\)\s+13,950\s+20,925 \(\+ 6,975\)/',
-            $output,
-        );
-        self::assertMatchesRegularExpression(
-            '/6\s+10\s+16,650\s+24,975 \(\+ 8,325\)\s+54,900\s+82,350 \(\+ 27,450\)/',
-            $output,
-        );
+        self::assertMatchesRegularExpression('/3\s+30\s+13,950\s+20,925 \(\+ 6,975\)\s+900\s+1,350\s*$/m', $output);
+        self::assertMatchesRegularExpression('/6\s+60\s+54,900\s+82,350 \(\+ 27,450\)\s+1,800\s+2,700\s*$/m', $output);
     }
 
     private function render(): string

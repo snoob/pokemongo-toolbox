@@ -3,15 +3,16 @@
 ## Question
 
 « Quels Pokémon je garde pour chaque ligue, ce que je tiens là vaut-il mieux, et
-lesquels un échange peut-il encore améliorer ? » `app:pvp:rank` ne consulte pas encore
-l'inventaire.
+lesquels un échange peut-il encore améliorer ? » `app:pvp:rank` consulte l'inventaire pour
+dire ce qu'on garde déjà d'imbattable (`specs/pvp-rank.md`, « Déjà gardé »).
 
 ```bash
-app:inventory:add <pokemon> <league> <ivs|rang>[@pc] [-s] [-a compte]
+app:inventory:add <pokemon> <league> <ivs|rang>[@pc] [-s] [-u] [-a compte]
 app:inventory:add minidraco great 0/15/15
 app:inventory:add minidraco great 6@815          # rang 6, refusé si Draco dépasse 1500
-app:inventory:list [-l great] [--format=json]
-app:inventory:check [-l great …] [--floor=best] [--format=json]   # issue #1
+app:inventory:add draco great 2/15/15 -u         # remplace le Draco gardé, s'il est moins bon
+app:inventory:add draco -u                       # fait évoluer le Minidraco gardé
+app:inventory:list [-l great …] [--floor=best] [-u] [--format=json]   # alias inventory
 app:inventory:remove [pokemon] [league] [ivs|rang] [-s] # comme add (un @pc est ignoré) ; choix aux flèches
 ```
 
@@ -25,7 +26,7 @@ aussi.
 La ligue est un **argument** obligatoire, une seule (décision 123). Monté, un Pokémon
 n'entre que dans une ligue, à cause du PC ; le garder pour deux (un Minidraco pas encore
 monté, ou Super et Mega Super qui plafonnent toutes deux à 1500) se fait en l'ajoutant
-deux fois. `app:inventory:list` garde son `-l`, facultatif : c'est un filtre.
+deux fois. `app:inventory:list` garde son `-l`, facultatif et répétable : c'est un filtre.
 
 ## IVs ou rang
 
@@ -95,6 +96,39 @@ de la même famille, comptés comme la même forme), **l'ordre alphabétique** d
 départage, dans la langue d'affichage, sans compter accents ni majuscules. Ce dernier
 départage se fait à l'affichage (`InventoryOrder`) : le handler ne connaît pas les noms.
 
+## Ce qu'un échange peut encore améliorer — plancher et `-u`
+
+Question (issue #1) : « Parmi ce que je garde, lesquels un échange peut-il encore
+améliorer, avec quelle chance, et lesquels sont finis ? » `check` y répondait à part ;
+`list` y répond désormais seul (décision 137).
+
+- **`--floor`** : le plancher de l'échange envisagé, comme `app:pvp:rank` (entier ou
+  alias `best`, `lucky`…). Pas de raccourci : `-f` est `--format` partout. **`-l`**,
+  répétable : les ligues à lister. Par défaut, les deux viennent de **`pvp.floor`** et
+  **`pvp.league`**, ce que demande le wizard (décisions 125 et 137, `specs/settings.md`).
+- **Peser une entrée** : classée comme dans l'inventaire (forme retenue, plafond 50), elle
+  est comparée à **chaque spread dont les trois IVs sont ≥ plancher** et qui passe sous
+  le plafond. Un échange tire chaque IV uniformément du plancher à 15 : ces spreads sont
+  équiprobables, et la part de ceux dont le stat product est **strictement** supérieur
+  est la **chance qu'un échange fasse mieux** (`TradeOdds`, `IvRanking::tradeOdds`).
+  Une égalité ne bat pas : les deux sont interchangeables en jeu, comme pour l'ordre du
+  classement. Une capture sauvage sous le plancher peut être finie.
+- **La colonne**, titrée du plancher (« Floor best (5) ») : un **✓** vert quand aucun
+  spread du plancher ne bat l'entrée ; sinon la chance, en « 1/x » (un échange sur x fait
+  mieux, arrondi), et le nombre de spreads qui la battent (« 1/121 · 11 better »), **en
+  jaune** plus rare qu'1/10 (`TradeOdds::LONG_SHOT`) : un
+  échange peut mieux faire, mais rarement assez pour sa Poussière. Pas de rouge : il dit
+  une erreur ailleurs dans l'outil (décision 136). Une entrée qui ne se pèse pas (forme
+  inconnue, hors plafond, plancher qui ne laisse rien sous le plafond) a une cellule
+  vide. Sans plancher, ou plancher nul, pas de colonne : elle répéterait le rang d'IV.
+  Le meilleur spread du plancher, à chercher, n'y est pas : `pvp` le donne (« best above
+  floor 5 »), et le JSON l'a.
+- **`-u, --upgradable`** ne garde que les entrées qu'un échange peut encore battre,
+  comme `-u` d'`add` remplace par mieux. Sans plancher, ou plancher nul : erreur (code
+  2), la question n'a pas de sens. Rien à améliorer : un message vert, code 0.
+- **JSON** : `beatenWithinFloor`, `spreadsWithinFloor` et `bestWithinFloor` (`iv`,
+  `position`) sur chaque entrée ; `null` sans plancher ou quand elle ne se pèse pas.
+
 ## Retirer
 
 `remove` prend **les arguments de `add`**, tous facultatifs, chacun réduisant la
@@ -109,11 +143,60 @@ Sans argument, le choix porte sur tout l'inventaire du compte.
 Une entrée se décrit sans son numéro : « Dratini 0/15/15, Great League — IVs #6 as
 Dragonair », au choix comme au message de retrait (`KeptPokemonLabel`).
 
-## Comparer
+## Une seule fois chaque Pokémon par ligue — `-u, --upgrade`
 
-À l'ajout, l'entrée est comparée aux autres de **sa ligue** qui peuvent devenir la même
-forme (ou le sont déjà) : la meilleure n'est nommée que si elle la bat. Un Dracolosse
-gardé ne bat pas un Minidraco en Super, puisqu'il ne peut plus être Draco.
+Question : « J'ai fait évoluer ce que je garde, ou j'en ai trouvé un meilleur : comment le
+remplacer sans garder les deux ? » (décision 133).
+
+Deux entrées d'**une même ligue** sont **liées** quand l'une peut devenir l'autre (ou est
+la même forme) : Minidraco et Draco le sont, Mentali et Noctali non (deux branches), un
+Draco obscur et un Draco non plus (l'id porte l'obscur). Deux entrées liées se comparent
+**comme la forme retenue de la plus évoluée** (« Classer une entrée »), que les deux
+peuvent atteindre : un Minidraco gardé en Super contre un Dracolosse ajouté se comparent
+en Dracolosse. Mieux = un rang d'IV plus petit ; une forme qui ne passe pas sous le
+plafond est classée derrière tout.
+
+Ce que l'on ajoute, par rapport à chaque entrée liée déjà gardée :
+
+| Ajouté | Sans `-u` | Avec `-u` |
+|---|---|---|
+| Même forme, mêmes IVs | doublon refusé | doublon refusé |
+| Même forme, meilleur | refusé, `-u` suggéré | remplace |
+| Même forme, pas meilleur | refusé, sans suggestion | refusé |
+| Forme au-dessus, mêmes IVs | refusé, `-u` suggéré | **évolue** : remplace |
+| Forme au-dessus, meilleur | refusé, `-u` suggéré | remplace |
+| Forme au-dessus, pas meilleur | refusé, sans suggestion | refusé |
+| Forme en dessous, meilleur | ajouté à côté, `-u` suggéré | remplace |
+| Forme en dessous, pas meilleur | ajouté à côté, avec un avertissement | refusé |
+
+- **On ne recule jamais** : `-u` ne remplace que par mieux, ou par le même Pokémon
+  évolué (mêmes IVs, forme au-dessus). Il n'y a ni `--force` ni moyen de garder deux
+  Pokémon liés de la même forme : `remove` puis `add` le fait, si un jour il le faut.
+- **La forme en dessous s'ajoute sans `-u`** : un Minidraco attrapé quand on garde déjà un
+  Dracolosse est un autre Pokémon, à monter plus tard. L'avertissement donne les deux
+  rangs comme la forme comparée.
+- **Plusieurs entrées liées** (un inventaire d'avant cette règle, ou des formes en
+  dessous ajoutées à côté) : avec `-u`, l'ajout doit battre ou faire évoluer **chacune**,
+  et les remplace toutes ; sinon refus, qui nomme celles qu'il ne bat pas. Sans `-u`, le
+  refus ne suggère `-u` que si `-u` réussirait.
+- **`-u` sans entrée liée** : erreur, rien à améliorer.
+- **Évoluer au-delà de la forme retenue** est permis : l'inventaire suit ce que le joueur
+  a en main. Un Minidraco #33 (en Draco) de Super remplacé par un Dracolosse se classe
+  ensuite en Dracolosse, ou ne passe plus sous le plafond ; la sortie le montre.
+- Le refus nomme chaque entrée liée comme le fait `remove` (`KeptPokemonLabel`), avec le
+  rang de l'ajout comme la même forme. Rien n'est écrit.
+- La sortie de `-u` nomme ce qui est remplacé, avant et après : « Upgraded Dratini 0/15/15
+  → Dragonair 0/15/15, Great League ». Défaire : `remove` puis `add`.
+
+### Faire évoluer sans retaper — `add <pokemon> [league] -u`
+
+Avec `-u`, la ligue et les IVs deviennent facultatifs. Sans IVs, `add draco -u` cherche,
+dans la ligue donnée ou dans toutes, les entrées d'une forme **en dessous** qui peuvent
+devenir Draco (`-s` pour l'obscur) : une seule → elle évolue, IVs gardés ; plusieurs →
+choix aux flèches comme `remove`, et sans interaction (`-n`) la liste est affichée et rien
+n'est écrit (code 1) ; aucune → erreur. Sans IVs, pas de `@pc` : le PC se vérifie en
+tapant les IVs (`add draco great 0/15/15@1490 -u`). Sans `-u`, ligue et IVs restent
+obligatoires (code 2).
 
 ## Stockage
 
@@ -123,46 +206,28 @@ puis renommage (`Filesystem::dumpFile`), dossier créé en 0775. Un fichier illi
 sauvegarde suivante effacerait ce que le joueur a gardé. Une forme que les données du
 jeu ne connaissent plus reste listée, signalée, plutôt que de faire échouer la commande.
 
-## Vérifier ce qu'un échange peut améliorer — `check`
-
-Question (issue #1) : « Parmi ce que je garde, lesquels un échange peut-il encore
-améliorer, avec quelle chance, et lesquels sont finis ? »
-
-- **`--floor`** : le plancher de l'échange envisagé, comme `app:pvp:rank` (entier ou
-  alias `best`, `lucky`…). Pas de raccourci : `-f` est `--format` partout. **`-l`**,
-  répétable : les ligues à vérifier. Par défaut, les deux viennent de **`pvp.floor`** et
-  **`pvp.league`**, ce que demande le wizard (décision 125, `specs/settings.md`). Sans
-  plancher, ou plancher nul : erreur (code 2), la question n'a pas de sens.
-- **Peser une entrée** : classée comme dans l'inventaire (forme retenue, plafond 50), elle
-  est comparée à **chaque spread dont les trois IVs sont ≥ plancher** et qui passe sous
-  le plafond. Un échange tire chaque IV uniformément du plancher à 15 : ces spreads sont
-  équiprobables, et la part de ceux dont le stat product est **strictement** supérieur
-  est la **chance qu'un échange fasse mieux** (`TradeOdds`, `IvRanking::tradeOdds`).
-  Une égalité ne bat pas : les deux sont interchangeables en jeu, comme pour l'ordre du
-  classement. Une capture sauvage sous le plancher peut être finie.
-- **Sortie texte** : un tableau par ligue des entrées qu'un échange peut améliorer
-  (Pokémon, IVs, forme retenue, rang d'IV, « 0.8 % (11 / 1331) », meilleur spread du
-  plancher avec son rang), dans l'ordre de `list`. Puis, par ligue, une ligne qui nomme
-  celles qu'aucun échange ne bat (« No trade can beat — Great League: … »), et une pour
-  celles qui ne se pèsent pas : forme inconnue des données, forme hors plafond, plancher
-  qui ne laisse rien sous le plafond. Inventaire vide pour ces ligues : un message, code 0.
-- **JSON** : chaque entrée comme `list --format=json`, plus `beatenWithinFloor`,
-  `spreadsWithinFloor` et `bestWithinFloor` (`iv`, `position`) ; `null` quand elle ne se
-  pèse pas.
-
 ## Tests attendus
 
 - Ajout : par IVs, par rang (lu comme la forme retenue : `0/15/15` est le rang 6 de Draco
   en Super), rang d'une forme qui ne passe pas sous le plafond refusé ; un `@pc` qui laisse
   l'évolution sous le plafond accepté (Minidraco 0/15/15 à 815 PC : Draco à 1490),
   au-dessus refusé sans rien écrire (822 PC : 1502), PC qu'aucun niveau ne donne refusé,
-  ligue sans plafond qui ne vérifie que la cohérence ; doublon refusé.
+  ligue sans plafond qui ne vérifie que la cohérence ; doublon refusé, même avec `-u`.
+- `-u` : même forme meilleure refusée sans `-u` avec suggestion, remplacée avec ; moins
+  bonne refusée avec et sans `-u`, sans suggestion ; forme au-dessus aux mêmes IVs refusée
+  sans `-u`, évoluée avec ; forme au-dessus moins bonne refusée ; forme en dessous ajoutée
+  à côté avec avertissement, ou suggestion quand elle est meilleure, et remplaçante avec
+  `-u` seulement si meilleure ; une autre branche, l'obscur ou une autre ligue ne sont pas
+  liés ; `-u` sans entrée liée refusé ; deux entrées liées toutes remplacées ; évoluer
+  au-delà de la forme retenue la classe comme sa nouvelle forme ; `add draco -u` sans IVs
+  fait évoluer la seule entrée en dessous, choisit parmi plusieurs, liste sans rien écrire
+  avec `-n`, échoue sans aucune ; sans `-u`, ligue ou IVs manquants refusés.
 - Liste : par ligue, rang d'espèce puis rang d'IV ; à rangs égaux, l'ordre alphabétique
   dans la langue d'affichage (Haunter avant Raichu, Raichu avant Spectrum).
 - Retrait : les trois arguments désignent une entrée ; plusieurs correspondances
   choisies (tapé hors terminal) ou, avec `-n`, listées sans rien retirer ; un nom seul
   trouve aussi l'obscur, `-s` seulement l'obscur ; rien ne correspond → erreur.
-- Échange (`check`) : le meilleur spread du plancher n'est battu par rien ; une entrée sous
+- Échange (`list` sous un plancher, `-u`) : le meilleur spread du plancher n'est battu par rien ; une entrée sous
   le plancher est pesée contre les spreads du plancher (nombre, meilleur) ; une égalité
   ne bat pas ; plancher et ligues pris de `pvp.floor` / `pvp.league`, `--floor` tapé
   l'emporte ; plancher nul refusé ; forme inconnue non pesée ; inventaire vide : un

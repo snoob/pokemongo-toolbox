@@ -69,20 +69,14 @@ final readonly class StardustInfoTextPresenter
         foreach ($gym->defenders as $defender) {
             $rows[] = [
                 (string) $defender->position,
-                (string) $defender->berries,
-                ...$this->amounts($defender->stardust),
+                (string) $gym->berriesUpTo($defender->position),
                 ...$this->amounts($gym->stardustUpTo($defender->position)),
+                number_format($defender->lastBerry->amount),
+                number_format($defender->lastBerry->withStarPiece),
             ];
         }
 
-        $io->table([
-            'Defender',
-            'Berries',
-            'Stardust',
-            'With Star Piece',
-            'Gym of this size',
-            'With Star Piece',
-        ], $rows);
+        $io->table(['Defenders', 'Berries', 'Stardust', 'With Star Piece', 'Last berry', 'With Star Piece'], $rows);
         $io->text(
             '<comment>Switch to the next defender quickly: the streak carries over and keeps climbing.</comment>',
         );

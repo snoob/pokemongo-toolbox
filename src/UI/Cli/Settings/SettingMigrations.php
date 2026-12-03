@@ -16,5 +16,8 @@ final readonly class SettingMigrations
      */
     public const array ALL = [
         'inventory.account' => ['to' => 'global.account', 'since' => 'v3.2.0'],
+        // `inventory:list` takes its leagues from `pvp.league` (decision 137). Not moved
+        // there: one league to list would narrow the leagues `pvp` ranks.
+        'inventory.league' => ['to' => null, 'since' => 'v3.5.0'],
     ];
 }

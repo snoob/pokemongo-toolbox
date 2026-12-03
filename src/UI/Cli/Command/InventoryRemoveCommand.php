@@ -104,7 +104,7 @@ final class InventoryRemoveCommand extends Command
             $found = $this->order->sorted(
                 ($this->finder)(
                     new ListInventoryQuery(
-                        null === $league ? null : LeagueOption::one($league),
+                        null === $league ? [] : [LeagueOption::one($league)],
                         $account,
                         $pokemon,
                         true === $input->getOption('shadow'),

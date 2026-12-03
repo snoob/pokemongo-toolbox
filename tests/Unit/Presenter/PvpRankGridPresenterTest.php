@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Presenter;
 
+use App\Application\Inventory\FindUnbeaten\UnbeatenEntry;
+use App\Application\Inventory\Kinship;
+use App\Application\Inventory\RelatedEntry;
+use App\Application\Inventory\Standing;
 use App\Application\Pvp\RankPokemon\CpReading;
 use App\Application\Pvp\RankPokemon\EvolutionRanking;
 use App\Application\Pvp\RankPokemon\LeagueOutcome;
 use App\Application\Pvp\RankPokemon\RankPokemonResult;
 use App\Application\Pvp\RankPokemon\RefusedSpread;
+use App\Domain\Inventory\Model\InventoryEntry;
 use App\Domain\Pokemon\Model\BaseStats;
 use App\Domain\Pokemon\Model\DexNumber;
 use App\Domain\Pokemon\Model\EvolutionPath;
@@ -27,6 +32,7 @@ use App\Domain\Pvp\Model\SpeciesRank;
 use App\Domain\Pvp\Model\TradeOdds;
 use App\Infrastructure\Naming\SpeciesNameResolver;
 use App\Tests\Fake\FixtureTranslator;
+use App\UI\Cli\Presenter\AlreadyKeptFormatter;
 use App\UI\Cli\Presenter\GridColumn;
 use App\UI\Cli\Presenter\PvpRankGridPresenter;
 use PHPUnit\Framework\TestCase;
@@ -50,6 +56,33 @@ final class PvpRankGridPresenterTest extends TestCase
         self::assertStringContainsString('#900', $this->line($output, '0/15/15'));
     }
 
+    public function testAKeptPokemonNothingBeatsGetsARowUnderTheSpreads(): void
+    {
+        $haunter = $this->species('haunter', 93);
+        $spread = $this->spread(new IvSpread(0, 13, 13), 1);
+        $kept = new UnbeatenEntry(
+            new RelatedEntry(
+                new InventoryEntry(1, $haunter->id, $spread->iv, League::Great, new \DateTimeImmutable('2026-12-02')),
+                $haunter,
+                new Standing($haunter, null, $spread),
+                Kinship::Same,
+                $haunter,
+                $spread,
+                null,
+            ),
+            $spread,
+            new TradeOdds(0, IvSpread::COMBINATIONS, $spread),
+        );
+
+        $output = $this->present([
+            $this->haunterResult(new IvSpread(1, 15, 14)),
+            $this->haunterResult(new IvSpread(0, 15, 15)),
+        ], unbeaten: [$kept]);
+
+        self::assertStringContainsString('Haunter 0/13/13 #1', $this->line($output, 'inventory'));
+        self::assertStringContainsString('Inventory = kept for the league, and nothing beats it.', $output);
+    }
+
     public function testTheRankDropsTheNumberOfSpreads(): void
     {
         $output = $this->present([
@@ -57,7 +90,8 @@ final class PvpRankGridPresenterTest extends TestCase
             $this->haunterResult(new IvSpread(0, 15, 15)),
         ]);
 
-        self::assertStringContainsString('#131  98.02 %', $output);
+        self::assertStringContainsString('#131', $this->line($output, '1/15/14'));
+        self::assertStringNotContainsString('%', $output, 'no percent of the best: the rank says it');
         self::assertStringNotContainsString('/ 4096', $output, 'every species has 4096 spreads');
     }
 
@@ -227,7 +261,6 @@ final class PvpRankGridPresenterTest extends TestCase
             position: $position,
             total: IvSpread::COMBINATIONS,
             statProduct: 1_456_564.0,
-            percentOfBest: 1 === $position ? 100.0 : 98.02,
             cp: new Cp(1498),
             level: new PokemonLevel($level),
         );
@@ -240,12 +273,16 @@ final class PvpRankGridPresenterTest extends TestCase
 
     /**
      * @param non-empty-list<RankPokemonResult|RefusedSpread> $rows
+     * @param list<UnbeatenEntry>                            $unbeaten
      */
-    private function present(array $rows, bool $decorated = false): string
+    private function present(array $rows, bool $decorated = false, array $unbeaten = []): string
     {
         $output = new BufferedOutput();
         $output->setDecorated($decorated);
-        $presenter = new PvpRankGridPresenter(new SpeciesNameResolver(FixtureTranslator::create()));
+        $presenter = new PvpRankGridPresenter(
+            new SpeciesNameResolver(FixtureTranslator::create()),
+            new AlreadyKeptFormatter(new SpeciesNameResolver(FixtureTranslator::create())),
+        );
         $results = array_values(array_filter(
             $rows,
             static fn(RankPokemonResult|RefusedSpread $row): bool => $row instanceof RankPokemonResult,
@@ -256,6 +293,7 @@ final class PvpRankGridPresenterTest extends TestCase
             $rows,
             $results === [] ? self::fail('a grid needs a ranked spread') : $results,
             'en',
+            $unbeaten,
         );
 
         return $output->fetch();

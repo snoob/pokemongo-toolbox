@@ -689,6 +689,10 @@
         <source>KARATE_CHOP</source>
         <target>Karate Chop</target>
       </trans-unit>
+      <trans-unit id="e7QGaQs" resname="KOWTOW_CLEAVE">
+        <source>KOWTOW_CLEAVE</source>
+        <target>Kowtow Cleave</target>
+      </trans-unit>
       <trans-unit id="m4UTBuB" resname="LAST_RESORT">
         <source>LAST_RESORT</source>
         <target>Last Resort</target>
@@ -797,6 +801,10 @@
         <source>MOONBLAST</source>
         <target>Moonblast</target>
       </trans-unit>
+      <trans-unit id="dgBo6rp" resname="MOONBLAST_PLUS">
+        <source>MOONBLAST_PLUS</source>
+        <target>Moonblast+</target>
+      </trans-unit>
       <trans-unit id="iO7_lvG" resname="MOONGEIST_BEAM">
         <source>MOONGEIST_BEAM</source>
         <target>Moongeist Beam</target>
@@ -833,6 +841,10 @@
         <source>NIGHT_SHADE</source>
         <target>Night Shade</target>
       </trans-unit>
+      <trans-unit id="0qhOZ5P" resname="NIGHT_SHADE_PLUS">
+        <source>NIGHT_SHADE_PLUS</source>
+        <target>Night Shade+</target>
+      </trans-unit>
       <trans-unit id="8nkexGU" resname="NIGHT_SLASH">
         <source>NIGHT_SLASH</source>
         <target>Night Slash</target>
@@ -852,6 +864,10 @@
       <trans-unit id="SrY3V99" resname="OMINOUS_WIND">
         <source>OMINOUS_WIND</source>
         <target>Ominous Wind</target>
+      </trans-unit>
+      <trans-unit id="G3M.2DB" resname="OMINOUS_WIND_PLUS">
+        <source>OMINOUS_WIND_PLUS</source>
+        <target>Ominous Wind+</target>
       </trans-unit>
       <trans-unit id="fo4eECn" resname="ORIGIN_PULSE">
         <source>ORIGIN_PULSE</source>
@@ -1144,6 +1160,10 @@
       <trans-unit id="_3pYp9A" resname="SNIPE_SHOT">
         <source>SNIPE_SHOT</source>
         <target>Snipe Shot</target>
+      </trans-unit>
+      <trans-unit id="4yD5M05" resname="SOAK">
+        <source>SOAK</source>
+        <target>Soak</target>
       </trans-unit>
       <trans-unit id="PFHEO5v" resname="SOLAR_BEAM">
         <source>SOLAR_BEAM</source>

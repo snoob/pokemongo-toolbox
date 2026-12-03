@@ -26,9 +26,32 @@ final readonly class TradeOdds
         public ?int $position = null,
     ) {}
 
+    /**
+     * Rarer than one trade in this many, a trade is seldom worth its Stardust: the entry
+     * is shown in yellow, between done (green) and worth trading for (no colour).
+     */
+    public const int LONG_SHOT = 10;
+
+    /**
+     * Beaten by a few spreads only: a trade can still do better, but one in ten at most.
+     */
+    public function isLongShot(): bool
+    {
+        return $this->canBeBeaten() && $this->chance() < (1 / self::LONG_SHOT);
+    }
+
     public function canBeBeaten(): bool
     {
         return $this->beatenBy > 0;
+    }
+
+    /**
+     * One trade in how many beats the spread, rounded: 3 for 441 of 1331, as "1/3" reads
+     * better than 33 %. Null when none can.
+     */
+    public function oneIn(): ?int
+    {
+        return $this->canBeBeaten() ? max(1, (int) round($this->total / $this->beatenBy)) : null;
     }
 
     /**

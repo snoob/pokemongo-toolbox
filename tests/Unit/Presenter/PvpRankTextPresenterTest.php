@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Presenter;
 
+use App\Application\Inventory\FindUnbeaten\UnbeatenEntry;
+use App\Application\Inventory\Kinship;
+use App\Application\Inventory\RelatedEntry;
+use App\Application\Inventory\Standing;
 use App\Application\Pvp\RankPokemon\CpReading;
 use App\Application\Pvp\RankPokemon\EvolutionRanking;
 use App\Application\Pvp\RankPokemon\LeagueOutcome;
 use App\Application\Pvp\RankPokemon\RankPokemonResult;
+use App\Domain\Inventory\Model\InventoryEntry;
 use App\Domain\Pokemon\Model\BaseStats;
 use App\Domain\Pokemon\Model\DexNumber;
 use App\Domain\Pokemon\Model\EvolutionPath;
@@ -29,6 +34,7 @@ use App\Domain\Pvp\Model\TradeOdds;
 use App\Infrastructure\Naming\MoveNameResolver;
 use App\Infrastructure\Naming\SpeciesNameResolver;
 use App\Tests\Fake\FixtureTranslator;
+use App\UI\Cli\Presenter\AlreadyKeptFormatter;
 use App\UI\Cli\Presenter\BaseFormCellFormatter;
 use App\UI\Cli\Presenter\IvCellFormatter;
 use App\UI\Cli\Presenter\IvDeductionFormatter;
@@ -107,7 +113,7 @@ final class PvpRankTextPresenterTest extends TestCase
         $output = $this->renderOutcome(new IvSpread(5, 15, 14), $outcome, floor: IvFloor::fromString('best'));
 
         self::assertStringContainsString('#131 / 4096 · #3 / 1331 above floor 5', $output);
-        self::assertStringContainsString('5/13/13  best above floor 5, #37 — 98.02 %', $output);
+        self::assertStringContainsString('5/13/13  best above floor 5, #37 — CP', $output);
         self::assertStringContainsString('IV floor considered: best (5).', $output);
     }
 
@@ -346,6 +352,50 @@ final class PvpRankTextPresenterTest extends TestCase
         self::assertStringNotContainsString('0/13/13', $output, 'no spread to hunt either');
     }
 
+    public function testAKeptPokemonNothingBeatsShowsInItsFormsRow(): void
+    {
+        $iv = new IvSpread(1, 15, 14);
+        $kept = $this->kept($this->haunter(), $this->gengar(), new IvSpread(0, 13, 13));
+        $output = $this->present(new RankPokemonResult(
+            $this->gengar(),
+            $iv,
+            IvFloor::wild(),
+            PokemonLevel::regularCap(),
+            [
+                new EvolutionRanking(new EvolutionPath([$this->gengar()]), [
+                    $this->greatOutcome($this->spread($iv, 131)),
+                ]),
+            ],
+        ), unbeaten: [$kept]);
+
+        self::assertStringContainsString('0/13/13  inventory (Spectrum), #1 — nothing beats it', $output);
+        self::assertStringNotContainsString('Inventory —', $output, 'placed in the table, not after it');
+    }
+
+    public function testAKeptPokemonWhoseRowIsGreyedIsSaidAfterTheTables(): void
+    {
+        $iv = new IvSpread(1, 15, 14);
+        $kept = $this->kept($this->gengar(), $this->gengar(), new IvSpread(0, 13, 13));
+        $output = $this->present(
+            new RankPokemonResult(
+                $this->gengar(),
+                $iv,
+                IvFloor::fromString('best'),
+                PokemonLevel::regularCap(),
+                [new EvolutionRanking(new EvolutionPath([$this->gengar()]), [
+                    $this->greatOutcome($this->spread($iv, 131)),
+                ])],
+                cpReading: new CpReading(new IvDeduction($iv, new Cp(3000), [new PokemonLevel(50.0)], false)),
+            ),
+            unbeaten: [$kept],
+        );
+
+        self::assertStringContainsString(
+            'Inventory — Great League: Ectoplasma 0/13/13, IVs #1 as Ectoplasma; nothing above floor 5 beats it.',
+            $output,
+        );
+    }
+
     public function testALeagueInReachIsNotGreyed(): void
     {
         self::assertStringContainsString('#615 / 1146', $this->presentDeduction(false));
@@ -458,7 +508,10 @@ final class PvpRankTextPresenterTest extends TestCase
         ), $decorated);
     }
 
-    private function present(RankPokemonResult $result, bool $decorated = false): string
+    /**
+     * @param list<UnbeatenEntry> $unbeaten
+     */
+    private function present(RankPokemonResult $result, bool $decorated = false, array $unbeaten = []): string
     {
         $output = new BufferedOutput();
         $output->setDecorated($decorated);
@@ -479,9 +532,10 @@ final class PvpRankTextPresenterTest extends TestCase
             ),
             new IvDeductionFormatter(),
             new OutOfReachRowFormatter(),
+            new AlreadyKeptFormatter($names),
         );
 
-        $presenter->present(new SymfonyStyle(new ArrayInput([]), $output), $result);
+        $presenter->present(new SymfonyStyle(new ArrayInput([]), $output), $result, null, $unbeaten);
 
         return $output->fetch();
     }
@@ -529,6 +583,25 @@ final class PvpRankTextPresenterTest extends TestCase
         );
     }
 
+    private function kept(Species $inHand, Species $form, IvSpread $iv): UnbeatenEntry
+    {
+        $spread = $this->spread($iv, 1);
+
+        return new UnbeatenEntry(
+            new RelatedEntry(
+                new InventoryEntry(1, $inHand->id, $iv, League::Great, new \DateTimeImmutable('2026-12-02')),
+                $inHand,
+                new Standing($form, null, $spread),
+                Kinship::Below,
+                $form,
+                $spread,
+                null,
+            ),
+            $spread,
+            new TradeOdds(0, IvSpread::COMBINATIONS, $spread),
+        );
+    }
+
     private function spread(IvSpread $iv, int $position): RankedSpread
     {
         return new RankedSpread(
@@ -536,7 +609,6 @@ final class PvpRankTextPresenterTest extends TestCase
             position: $position,
             total: IvSpread::COMBINATIONS,
             statProduct: 1_456_564.0,
-            percentOfBest: 1 === $position ? 100.0 : 98.02,
             cp: new Cp(1498),
             level: new PokemonLevel(19.5),
         );
