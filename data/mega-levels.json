@@ -14,6 +14,13 @@
         2,
         3
     ],
+    "extraCandyXlChance": [
+        0,
+        0,
+        0.1,
+        0.25,
+        0.3
+    ],
     "movePowerMultipliers": {
         "1": 1,
         "2": 1.1,

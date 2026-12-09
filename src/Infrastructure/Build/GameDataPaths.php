@@ -25,6 +25,8 @@ final readonly class GameDataPaths
         public string $moves,
         #[Autowire('%pogo.data_dir%/weather.json')]
         public string $weather,
+        #[Autowire('%pogo.data_dir%/catch-candy.json')]
+        public string $catchCandy,
         #[Autowire('%kernel.project_dir%/translations')]
         public string $translations,
     ) {}

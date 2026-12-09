@@ -52,6 +52,7 @@ services:
     App\Domain\Weather\Port\PlaceSearch: '@App\Infrastructure\OpenMeteo\OpenMeteoPlaceSearch'
     App\Domain\Weather\Port\PlaceLocator: '@App\Infrastructure\Ipinfo\IpinfoPlaceLocator'
     App\Domain\Inventory\Port\InventoryRepository: '@App\Infrastructure\Inventory\JsonFileInventoryRepository'
+    App\Domain\Candy\Port\CatchCandyTable: '@App\Infrastructure\Candy\JsonFileCatchCandyTable'
     # Le dumper XLIFF est fourni par FrameworkBundle : on l'alias plutôt que d'écrire
     # un générateur XML maison (§8).
     Symfony\Component\Translation\Dumper\XliffFileDumper: '@translation.dumper.xliff'
@@ -127,3 +128,7 @@ services:
     App\Infrastructure\Catalog\JsonFileMoveCatalog:
         arguments:
             $file: '%pogo.data_dir%/moves.json'
+
+    App\Infrastructure\Candy\JsonFileCatchCandyTable:
+        arguments:
+            $file: '%pogo.data_dir%/catch-candy.json'

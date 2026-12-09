@@ -11,6 +11,7 @@ Ce qui vaut pour toutes les features (architecture, conventions, outillage) rest
 | [inventory.md](inventory.md) | `app:inventory:*` |
 | [settings.md](settings.md) | `app:settings:*` |
 | [stardust.md](stardust.md) | `app:stardust:info` |
+| [candy.md](candy.md) | `app:candy:info` |
 
 ## Cycle
 

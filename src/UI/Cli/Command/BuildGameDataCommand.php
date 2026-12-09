@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\UI\Cli\Command;
 
+use App\Infrastructure\Build\CatchCandyTableBuilder;
 use App\Infrastructure\Build\CpMultiplierTableBuilder;
 use App\Infrastructure\Build\GameDataPaths;
 use App\Infrastructure\Build\MegaLevelTableBuilder;
@@ -34,6 +35,7 @@ final class BuildGameDataCommand extends Command
         private readonly CpMultiplierTableBuilder $cpMultiplierBuilder,
         private readonly MegaLevelTableBuilder $megaLevelBuilder,
         private readonly WeatherTableBuilder $weatherBuilder,
+        private readonly CatchCandyTableBuilder $catchCandyBuilder,
         private readonly SpeciesNameCatalogueBuilder $nameBuilder,
         private readonly MoveNameCatalogueBuilder $moveNameBuilder,
         private readonly XliffCatalogueWriter $xliff,
@@ -81,6 +83,15 @@ final class BuildGameDataCommand extends Command
             '%d weather conditions written to %s',
             \count($weather['boostedTypes']),
             $this->paths->weather,
+        ));
+
+        $io->section('Catch candy');
+        $catchCandy = $this->catchCandyBuilder->build();
+        $this->writeJson($this->paths->catchCandy, $catchCandy);
+        $io->success(\sprintf(
+            '%d species with guaranteed Candy XL written to %s',
+            \count($catchCandy['guaranteedXlByDex']),
+            $this->paths->catchCandy,
         ));
 
         $io->section('Translation catalogues');

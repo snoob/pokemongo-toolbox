@@ -14,8 +14,10 @@ evolving. A second command forecasts the in-game weather
 to time the Daily Adventure Incense. A third family (`app:inventory:*`) keeps the
 player's Pokémon league by league, one JSON file per game account under `$XDG_DATA_HOME`.
 A fourth (`app:stardust:info`) tells what catches, GO Battle League and gym berries pay in
-Stardust. `app:settings:*` gives any command option the player's own default (`pvp.floor`,
-`inventory.account`…), kept under `$XDG_CONFIG_HOME`.
+Stardust. A fifth (`app:candy:info`) gives the Candy XL a catch yields, with or without a
+Mega, the odds of one from a transfer or a trade, and for a species the CP at which one
+beats the other. `app:settings:*` gives any command option the player's own default
+(`pvp.floor`, `inventory.account`…), kept under `$XDG_CONFIG_HOME`.
 
 **`GUIDELINES.md` is the reference**: conventions, architecture, and a numbered decision
 log explaining *why* each choice was made. Read it before writing code; add a row to the
@@ -35,6 +37,7 @@ bin/console app:inventory:add|list|remove  # per-league inventory (alias: invent
 bin/console app:settings:show|wizard       # option defaults (alias: settings, wizard; settings:set hidden)
 bin/console app:account:switch [account]   # default game account (alias: switch)
 bin/console app:stardust:info              # Stardust by source (alias: stardust)
+bin/console app:candy:info [pokemon]       # Candy XL: catch, transfer, trade (alias: candy)
 bin/console app:data:build                 # refresh game data from upstream (~3 s)
 
 vendor/bin/mago format && vendor/bin/mago lint && vendor/bin/mago analyze && vendor/bin/phpunit
@@ -62,10 +65,12 @@ forecast are fetched at run time, each behind a disk cache with its own TTL.
   services there, silently.
 - **The interface is English, the game data follows `--locale`.** Species and move names
   are translated; headers, labels and errors are not.
-- **Three tables come from no upstream game file**, each isolated with its provenance: the
+- **Four tables come from no upstream game file**, each isolated with its provenance: the
   mega-exclusive move's power multiplier (`MegaLevelTableBuilder`, community wiki), the
   forecast → in-game weather translation (`WmoConditions`, our own and not yet checked
-  against the game), and the Stardust scales (`CatchStardust`, `BattleLeagueStardust`,
-  `BerryStardust`, the user's own observations in the game).
+  against the game), the Stardust scales (`CatchStardust`, `BattleLeagueStardust`,
+  `BerryStardust`, the user's own observations in the game), and the Candy XL odds
+  by level and by distance (`CatchCandyXl` from Bulbapedia, `TransferCandyXl` and
+  `TradeCandyXl` from The Silph Road).
 - **The PHAR runs `bin/pogo`, not `bin/console`.** Same commands, but forced to `prod`:
   the `dev` container writes into `config/`, which a read-only archive refuses.

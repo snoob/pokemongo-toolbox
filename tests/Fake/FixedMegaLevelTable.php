@@ -25,6 +25,7 @@ final readonly class FixedMegaLevelTable implements MegaLevelTable
             cooldownDays: [1 => 7, 2 => 5, 3 => 3, 4 => 1][$level->value] ?? 0,
             extraCandy: [1 => 1, 2 => 1, 3 => 2, 4 => 3][$level->value] ?? 0,
             movePowerMultiplier: [1 => 1.0, 2 => 1.1, 3 => 1.2, 4 => 1.3][$level->value] ?? 1.0,
+            extraCandyXlChance: [2 => 0.1, 3 => 0.25, 4 => 0.3][$level->value] ?? 0.0,
         );
     }
 

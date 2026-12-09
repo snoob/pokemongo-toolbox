@@ -63,6 +63,7 @@ Scraper du HTML est un dernier recours, à justifier au §9.
 | Noms d'espèces (fr, en) | PokéAPI, **au build** | `raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/pokemon_species_names.csv` (un seul fichier, 12 langues) |
 | Types des espèces | pvpoke gamemaster, **au build** | `.../src/data/gamemaster.json` → `types` (`"none"` en second pour un mono-type) |
 | Types boostés par météo | PokeMiners game_master, **au build** | `WEATHER_AFFINITY_*` |
+| Bonbons XL garantis à la capture | PokeMiners game_master, **au build** | `pokemonSettings.encounter.bonusXlCandyCaptureReward` |
 | Prévision météo horaire | Open-Meteo, **au runtime**, sans clé | `api.open-meteo.com/v1/forecast` → `weather_code`, `wind_speed_10m`, `wind_gusts_10m` |
 | Lieu nommé → coordonnées | Open-Meteo geocoding, **au runtime** | `geocoding-api.open-meteo.com/v1/search` |
 | Position devinée | ipinfo.io, **au runtime**, sans clé | `ipinfo.io/json` → `loc` |
@@ -145,6 +146,7 @@ journal des décisions (§12).
 | Inventaire | `app:inventory:*` | [specs/inventory.md](specs/inventory.md) |
 | Réglages | `app:settings:*` | [specs/settings.md](specs/settings.md) |
 | Poussière par source | `app:stardust:info` | [specs/stardust.md](specs/stardust.md) |
+| Bonbons XL | `app:candy:info` | [specs/candy.md](specs/candy.md) |
 
 ---
 
@@ -175,6 +177,10 @@ src/
     Stardust/
       Model/              # Stardust, CatchReward, BattleSetReward, SeasonReward, GymFeeding, FedDefender
       Service/            # CatchStardust, BattleLeagueStardust, BerryStardust
+    Candy/
+      Model/              # Odds, LevelBand, TradeDistance, CpRange, CpSwitch, MegaBonus, Better
+      Port/               # CatchCandyTable (interface)
+      Service/            # CatchCandyXl, MegaCandyXl, TransferCandyXl, TradeCandyXl, TradeOrTransfer, LevelCp
     Pvp/
       Model/              # League, Cp, StatProduct, SpeciesRank, RankedSpread
       Service/            # CpCalculator, IvRankCalculator — calcul pur, sans état
@@ -184,6 +190,7 @@ src/
     Weather/ForecastIncense/  # ForecastIncenseQuery, ForecastIncenseHandler, ForecastIncenseResult
     Inventory/            # InventoryRanker, Standing ; AddToInventory/, ListInventory/, RemoveFromInventory/
     Stardust/StardustInfo/ # StardustInfoHandler, StardustInfoResult
+    Candy/CandyInfo/      # CandyInfoQuery, CandyInfoHandler, CandyInfoResult, CatchOutcome, TransferOutcome, TradeOutcome, InHand
   Infrastructure/         # adapters — seule couche qui connaît le réseau et le disque
     Pvpoke/               # PvpokeRankingCatalog
     OpenMeteo/            # OpenMeteoForecast, OpenMeteoPlaceSearch, WmoConditions
@@ -193,6 +200,7 @@ src/
     Json/                 # … JsonDocumentFile (fichiers du joueur : inventaire, réglages)
     Environment/          # UserDirectory (répertoires XDG)
     Encounter/            # JsonFileWeatherBoostTable (data/weather.json)
+    Candy/                # JsonFileCatchCandyTable (data/catch-candy.json)
     PokeMiners/           # PokeMinersCpMultiplierTable
     Catalog/              # JsonFileSpeciesCatalog (data/names.json)
     Cache/                # décorateurs de cache disque
@@ -567,3 +575,10 @@ Règles d'usage :
 | 136 | Jaune pour une entrée qu'un échange bat rarement (moins d'une fois sur 10, `TradeOdds::LONG_SHOT`), dans la colonne de plancher de `list` et la chance de `check` ; pas de rouge. Dans `pvp`, « inventory » remplace « already kept » | Demande de l'utilisateur : une gradation vert (fini), jaune (échange rarement payant), sans couleur (échange à tenter). Le rouge est écarté, d'accord avec lui : il signale déjà les erreurs (spread refusé par son PC). Le seuil est une constante du domaine, sur la chance plutôt que le nombre, pour rester comparable d'une forme et d'un plancher à l'autre |
 | 137 | `inventory:check` disparaît dans `inventory:list` : `--floor` et `-l` (répétable) pris de `pvp.floor` et `pvp.league`, une colonne ✓ / « 0.8 % · 11 better », `-u, --upgradable` pour ne garder que ce qu'un échange peut encore battre ; `inventory.league` retiré (`settings --fix`). Révise les décisions 125 et 135 | Demande de l'utilisateur : avec la colonne de plancher, les deux commandes pesaient la même chose. `-u` reprend la lettre d'`add --upgrade`, à sa demande. Le meilleur spread du plancher ne prend pas de colonne : `pvp` le donne, la liste reste lisible, et le JSON le garde (`bestWithinFloor`). `inventory.league` n'est pas reporté sur `pvp.league` : une seule ligue à lister réduirait les ligues que `pvp` classe |
 | 138 | Plus de « % du rang 1 » dans les sorties texte (`pvp`, sa grille, `inventory`) ; sous un plancher, la grille donne à la place le rang dans le plancher (« #4 / 1331 »). `percentOfBest` disparaît aussi du JSON et du domaine ; la chance d'un échange se lit « 1/x » (`TradeOdds::oneIn`), plus « 0.8 % » | Demande de l'utilisateur, qui lit mieux un rang parmi les spreads possibles qu'un pourcentage : 98 % ne dit pas s'il reste 3 ou 300 spreads devant, et « 1/121 » se compte en échanges. Aucun script ne lisait `percentOfBest`, à sa connaissance. Le rang dans le plancher existait déjà dans la ligne d'un spread seul ; la grille le reprend. Le seuil du jaune devient « plus rare qu'1/10 » |
+| 139 | `app:candy:info` (alias `candy`), espèce facultative : chance d'un Bonbon XL au transfert par niveau et à l'échange par distance, niveau à partir duquel le transfert paie mieux pour chaque distance, et avec une espèce les PC de chaque tranche et de bascule (« trade ≤ x · transfer ≥ y ») | Demande de l'utilisateur : sans bonus de saison qui garantit le Bonbon XL à l'échange, il faut savoir s'il vaut mieux échanger ou transférer un Pokémon donné. La bascule est calculée (première tranche de transfert qui bat strictement la chance de l'échange) plutôt qu'écrite, pour suivre les tables si elles changent. Le PC plutôt que le niveau, que le jeu n'affiche pas : un PC sous le 0/0/0 du niveau de bascule est sûrement en dessous, un PC au-dessus du 15/15/15 du demi-niveau précédent sûrement au-dessus ; entre les deux, les IV décident. Le module `Candy` emprunte `PokemonLevel` et `CpCalculator` au module `Pvp` |
+| 140 | Chances de Bonbon XL prises de l'étude The Silph Road reprise par PokéRanks (mars 2024) : transfert 1/40, 1/8, 1/4, 3/8, 1/2, 3/4 de 1 à 35 ; échange 1/10 sous 10 km, 1/4 jusqu'à 100 km, garanti au-delà (lu d'abord « 1/100 à 1/10 » chez PokéRanks, corrigé sur l'étude originale de The Silph Road, « Candy XL Part 4: Trading », signalée par l'utilisateur). Capture, Méga-Évolution et raids non affichés (capture et Méga reprises par la décision 141) | Aucun fichier du jeu ne les expose ; isolées dans `TransferCandyXl` et `TradeCandyXl` comme les barèmes de poussière (décision 98). Les sources trouvées ne chiffrent pas la capture ni la Méga : rien n'est affiché plutôt qu'un chiffre inventé, en attendant les relevés de l'utilisateur. Chances écrites en fractions (affichage repris par la décision 142) |
+| 141 | `candy` gagne une section Catch : un tableau par niveau, chance d'un tirage sans Méga et avec une Méga de type partagé de niveau 2, 3 et 4. Trois tirages à la chance du niveau (Bulbapedia : 1/100 … 3/10), le bonus de la Méga ajouté à chaque tirage (`sameTypeExtraCatchCandyXlChance`, `extraCandyXlChance` de `mega-levels.json`, lu par `MegaLevelTable`), plus les XL que l'espèce garantit (`bonusXlCandyCaptureReward`, `data/catch-candy.json` par numéro de Pokédex, port `CatchCandyTable`), donnés sous le tableau avec le total possible. Les tranches de niveau sont partagées avec le transfert (`LevelBand`) | Demande de l'utilisateur : voir la capture par niveau et la Méga ensemble. Le game master porte les XL garantis et le bonus Méga : la vérité du jeu remplace les tables de GO Hub d'une première version, qui calculait un stade d'évolution au build (Pikachu y était une 1re évolution, le jeu lui garantit 0) ; ce calcul et le dixième paramètre de `Species` sont retirés. Un fichier par numéro de Pokédex plutôt qu'un champ de `Species` : toutes les formes d'un numéro ont la même valeur, et le seuil de paramètres reste à 9. La chance d'un tirage plutôt qu'une moyenne de XL : une seule unité dans toute la commande |
+| 142 | Dans `candy`, toute chance se lit en pourcentage, une décimale au plus (2.5 %, 37.5 %, 100 %) ; le JSON donne les mêmes pourcentages. Écart assumé avec le « 1/x » de la décision 138 | Demande de l'utilisateur : une seule écriture des chances dans la commande, plutôt qu'un mélange de fractions, de moyennes et de pourcentages. Un premier essai en « 1/x », pour suivre `pvp` et `inventory`, donnait des dénominateurs décimaux (1/3.2, 1/1.3) : ces chances montent haut, là où celles d'un échange d'IV restent rares et se comptent en échanges. Une chance sûre se lit 100 % comme les autres, à sa demande, plutôt qu'en toutes lettres
+| 143 | `candy <pokemon> <ivs@cp>` : le niveau du Pokémon en main se lit des IV et du PC (`IvDeducer`, comme `pvp` et `inventory:add`), sa tranche de transfert est en gras et une colonne « Yours » dit, pour chaque distance, échanger ou transférer (`TradeOrTransfer::better`, `Better`). Le PC est obligatoire | Demande de l'utilisateur : savoir quoi faire du Pokémon qu'il a en main plutôt que lire des seuils de PC. Le PC plutôt qu'un `--level` : c'est ce que le jeu affiche, et la notation `@` est déjà celle de `pvp`. Au-delà de 35, la dernière tranche s'applique (décision 145) |
+| 144 | Dans `candy`, la tranche de transfert du Pokémon en main est en gras, sans flèche ni couleur | Le vert dit « le meilleur, imbattable » (décisions 115 et 136) : une tranche à 2.5 % en vert contredirait le verdict « trade ». Le gras est déjà la mise en avant de l'élément du joueur dans `pvp` (rang du spread tapé). Choix de l'utilisateur, en connaissant la limite : hors terminal le gras disparaît, le niveau reste dans la ligne « checks out » et l'en-tête « Yours (level N) » |
+| 145 | La dernière tranche du transfert va de 31 à 51 (3/4), plus de 31 à 35 ; la colonne « Yours » répond donc à tout niveau | Demande de l'utilisateur : un Pokémon monté au niveau 50 pour être transféré tombe dans la dernière tranche, s'arrêter à 35 était absurde. Les mesures s'arrêtent à 35 parce que c'est le plus haut niveau sauvage, pas parce que la chance change au-delà ; l'extrapolation est dite dans la spec. La capture garde 35, qu'aucun sauvage ne dépasse. Révise la décision 143 |

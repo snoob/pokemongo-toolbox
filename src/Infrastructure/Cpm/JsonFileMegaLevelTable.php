@@ -25,6 +25,9 @@ final class JsonFileMegaLevelTable implements MegaLevelTable
     /** @var array<string, float> */
     private array $movePower = [];
 
+    /** @var array<string, float> */
+    private array $candyXl = [];
+
     /** @var array<string, int> */
     private array $maxByDex = [];
 
@@ -42,6 +45,7 @@ final class JsonFileMegaLevelTable implements MegaLevelTable
             cooldownDays: $this->cooldown[$key] ?? 0,
             extraCandy: $this->candy[$key] ?? 0,
             movePowerMultiplier: $this->movePower[$key] ?? 1.0,
+            extraCandyXlChance: $this->candyXl[$key] ?? 0.0,
         );
     }
 
@@ -70,6 +74,7 @@ final class JsonFileMegaLevelTable implements MegaLevelTable
         $this->cooldown = $this->intMapAt('cooldownDays');
         $this->candy = $this->intMapAt('extraCandy');
         $this->movePower = $this->floatMapAt('movePowerMultipliers');
+        $this->candyXl = $this->floatMapAt('extraCandyXlChance');
         $this->maxByDex = $this->intMapAt('maxLevelByDex');
     }
 

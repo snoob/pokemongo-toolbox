@@ -80,6 +80,7 @@ pogo weather [--at=place]      # in-game weather, for the Daily Adventure Incens
 pogo inv:add <pokemon> <ivs> -l <league>   # keep a Pokémon for a league
 pogo inv:list                  # what you keep, league by league
 pogo stardust                  # Stardust from catches, battles and gym berries
+pogo candy [pokemon]           # Candy XL: trade or transfer, and the CP to switch at
 ```
 
 `pvp` and `weather` are short aliases of `app:pvp:rank` and `app:weather:forecast`;
@@ -388,6 +389,39 @@ Every amount comes with what a Star Piece (+50%) adds, shown as `(+ …)`:
   Star Piece, and what the *last berry* pays (300, 600…, and with a Star Piece) to tell where the streak stands.
 
 These amounts come from observations in the game, not from a game file.
+
+### Candy XL: trade or transfer
+
+```bash
+pogo candy
+pogo candy gengar
+pogo candy gengar --format=json
+pogo candy gengar 1/15/14@1478   # its level, and trade or transfer at each distance
+```
+
+With no season bonus that guarantees a Candy XL on a trade, the chance depends on what you do:
+
+- **Catch**: a catch rolls three times for a Candy XL, at a chance set by the wild
+  Pokémon's level (1% up to level 14.5, 30% from 31). An active Mega of a shared type
+  raises each roll by 10%, 25% or 30% at Mega Level 2, 3 and 4; the table gives each roll
+  without a Mega and with each. A species also guarantees 0 to 3 Candy XL on every catch,
+  as the game sets it (Gengar 2, Mewtwo 3): name it to see its total, from 2 to 5 for
+  Gengar.
+- **Transfer**: by the Pokémon's level, 2.5% up to level 14.5, then 12.5%, 25%, 37.5%,
+  50%, and 75% from level 31 up (measured to 35, the highest wild level; a Pokémon powered
+  up beyond is taken to stay at 75%).
+- **Trade**: by the distance between where the two Pokémon were caught, 10% under 10 km,
+  25% up to 100 km, 100% beyond. The table gives the level from which a
+  transfer pays better: 15 under 10 km, 23 up to 100 km, never beyond.
+
+With a Pokémon, each level band gets its CP range (0/0/0 at its first level to 15/15/15 at
+its last), and each distance the CPs to switch at: `trade ≤ 1060 · transfer ≥ 1193` for
+Gengar under 10 km. Between the two, the level depends on the IVs: give them with the CP
+after "@", as for `pvp`, and the level is read off them. Its transfer band is in bold, and
+a "Yours" column says for each distance whether to trade or transfer that one.
+
+The guaranteed Candy XL and the Mega bonus come from the game master; the odds by level
+and by distance come from community research (Bulbapedia, The Silph Road).
 
 ### JSON output
 

@@ -37,20 +37,22 @@ final readonly class MegaLevelTableBuilder
     ) {}
 
     /**
-     * @return array{generatedAt: string, cooldownDays: array<array-key, int>, extraCandy: array<array-key, int>, movePowerMultipliers: array<array-key, float>, maxLevelByDex: array<array-key, int>}
+     * @return array{generatedAt: string, cooldownDays: array<array-key, int>, extraCandy: array<array-key, int>, extraCandyXlChance: array<array-key, float>, movePowerMultipliers: array<array-key, float>, maxLevelByDex: array<array-key, int>}
      */
     public function build(): array
     {
         $cooldown = [];
         $candy = [];
+        $candyXl = [];
         $maxByDex = [];
 
         foreach ($this->levelTemplates() as $id => $template) {
             $level = $this->templates->levelOf($id);
             $settings = JsonPath::arrayAt($template['data'] ?? $template, 'megaEvoLevelSettings');
             $cooldown[(string) $level] = $this->cooldownDaysIn($settings);
-            $candy[(string) $level] =
-                JsonValue::asInt(JsonPath::arrayAt($settings, 'effects')['sameTypeExtraCatchCandy'] ?? null) ?? 0;
+            $effects = JsonPath::arrayAt($settings, 'effects');
+            $candy[(string) $level] = JsonValue::asInt($effects['sameTypeExtraCatchCandy'] ?? null) ?? 0;
+            $candyXl[(string) $level] = JsonValue::asFloat($effects['sameTypeExtraCatchCandyXlChance'] ?? null);
             $dex = $this->templates->dexOf($id);
 
             if (null !== $dex) {
@@ -60,12 +62,14 @@ final readonly class MegaLevelTableBuilder
 
         ksort($cooldown);
         ksort($candy);
+        ksort($candyXl);
         ksort($maxByDex);
 
         return [
             'generatedAt' => date(\DATE_ATOM),
             'cooldownDays' => $cooldown,
             'extraCandy' => $candy,
+            'extraCandyXlChance' => $candyXl,
             'movePowerMultipliers' => self::MOVE_POWER_MULTIPLIERS,
             'maxLevelByDex' => $maxByDex,
         ];

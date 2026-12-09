@@ -18,6 +18,7 @@ final readonly class MegaLevelEffects
         public int $cooldownDays,
         public int $extraCandy,
         public float $movePowerMultiplier = 1.0,
+        public float $extraCandyXlChance = 0.0,
     ) {}
 
     /**
