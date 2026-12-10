@@ -46,16 +46,16 @@ final readonly class GymFeeding
      */
     public function stardustUpTo(int $position): Stardust
     {
-        $total = Stardust::none();
+        $payout = Stardust::none();
 
         foreach ($this->defenders as $defender) {
             if ($defender->position > $position) {
                 continue;
             }
 
-            $total = $total->plus($defender->stardust);
+            $payout = $defender->payout;
         }
 
-        return $total;
+        return $payout;
     }
 }

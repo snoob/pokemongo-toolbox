@@ -383,10 +383,9 @@ Every amount comes with what a Star Piece (+50%) adds, shown as `(+ …)`:
   forms caught in the wild pay more and are left out.
 - **GO Battle League**: a set with one win (3,600 + 3,600 at the end of the set), a set
   with five (3,600 + 7,200 + 3,600), and the end of the season from rank 20 to Legend.
-- **Gym berries**: one row per gym size, 1 to 6 defenders. A berry pays 30 Stardust, then
-  60, 90… with no cap; a defender takes 10 berries, and switching quickly to the next one
-  keeps the streak. Each row gives the berries fed, the total Stardust with and without a
-  Star Piece, and what the *last berry* pays (300, 600…, and with a Star Piece) to tell where the streak stands.
+- **Gym berries**: one row per gym size, 1 to 6 defenders, 10 berries each. Each berry adds
+  30 to the counter shown while feeding, but the counter is a running total: the gym pays its
+  last number once, so a full gym pays 1,800, and 2,700 with a Star Piece.
 
 These amounts come from observations in the game, not from a game file.
 

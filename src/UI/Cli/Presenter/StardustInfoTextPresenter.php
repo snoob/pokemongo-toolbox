@@ -71,14 +71,12 @@ final readonly class StardustInfoTextPresenter
                 (string) $defender->position,
                 (string) $gym->berriesUpTo($defender->position),
                 ...$this->amounts($gym->stardustUpTo($defender->position)),
-                number_format($defender->lastBerry->amount),
-                number_format($defender->lastBerry->withStarPiece),
             ];
         }
 
-        $io->table(['Defenders', 'Berries', 'Stardust', 'With Star Piece', 'Last berry', 'With Star Piece'], $rows);
+        $io->table(['Defenders', 'Berries', 'Stardust', 'With Star Piece'], $rows);
         $io->text(
-            '<comment>Switch to the next defender quickly: the streak carries over and keeps climbing.</comment>',
+            '<comment>The counter shown while feeding is a running total: the gym pays its last number, once.</comment>',
         );
     }
 

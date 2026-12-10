@@ -38,8 +38,8 @@ final class StardustInfoCommand extends Command
 
                   catches      1, 10, 50 and 100, with and without a weather boost
                   battle sets  one win, five wins, and the end of the season by rank
-                  gym berries  a full gym defender by defender, with the running total
-                               to read a smaller gym off its first rows
+                  gym berries  what a gym pays by number of defenders fed, 10 berries
+                               each: the last number of the counter, paid once
 
                 Examples:
 

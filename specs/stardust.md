@@ -19,13 +19,12 @@ Aucun argument : la réponse est la même pour tout le monde, un tableau par sou
   3 600 à sa fin ; les victoires intermédiaires ne donnent pas de poussière. Série à une
   victoire : 7 200 ; à cinq : 14 400. Fin de saison par rang : 20 → 90 000, As → 110 000,
   Vétéran → 134 000, Expert → 164 000, Légende → 200 000.
-- **Baies en arène** : une baie rapporte 30 poussières fois son rang dans la série, sans
-  plafond : 30, 60, … 300 pour le premier défenseur. Un défenseur prend 10 baies ; passer
-  vite au suivant garde la série (330 … 600 pour le deuxième), donc chaque défenseur paie
-  plus que le précédent : 1 650, 4 650, 7 650… Arène pleine (6) : 54 900. Le tableau lit une
-  ligne par taille d'arène (1 à 6 défenseurs) : baies données (10 × défenseurs), poussière
-  totale avec et sans Pièce étoile, et ce que paie la dernière baie, avec et sans Pièce
-  étoile (300 × défenseurs sans), pour savoir où en est la série.
+- **Baies en arène** : chaque baie ajoute 30 à un compteur qui court d'un défenseur à
+  l'autre tant que la série tient : 30, 60, … 300 après le premier défenseur, 600 après le
+  deuxième. Ce compteur est un cumul, pas une récompense par baie : l'arène paie **le dernier
+  nombre affiché, une seule fois**. Un défenseur prend 10 baies ; arène pleine (6) : 60 baies,
+  1 800, et 2 700 sous Pièce étoile. Le tableau lit une ligne par taille d'arène (1 à 6
+  défenseurs) : baies données (10 × défenseurs) et poussière avec et sans Pièce étoile.
 - **Pièce étoile** : ajoute la moitié à chaque récompense, partout, fin de saison
   comprise. L'arrondi se fait par récompense, vers le bas : une capture boostée paie 187,
   pas 187,5.

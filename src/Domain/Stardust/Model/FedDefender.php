@@ -7,13 +7,12 @@ namespace App\Domain\Stardust\Model;
 final readonly class FedDefender
 {
     /**
-     * @param int      $position  1 for the first defender fed
-     * @param Stardust $lastBerry what its last berry pays, the top of the streak so far
+     * @param int      $position 1 for the first defender fed
+     * @param Stardust $payout   what the streak pays if it ends on this defender
      */
     public function __construct(
         public int $position,
         public int $berries,
-        public Stardust $stardust,
-        public Stardust $lastBerry,
+        public Stardust $payout,
     ) {}
 }

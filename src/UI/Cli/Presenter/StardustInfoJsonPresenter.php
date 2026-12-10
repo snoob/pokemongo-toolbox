@@ -62,7 +62,7 @@ final readonly class StardustInfoJsonPresenter
     }
 
     /**
-     * @return list<array{defenders: int, berries: int, stardust: array{amount: int, withStarPiece: int}, lastBerry: array{amount: int, withStarPiece: int}}>
+     * @return list<array{defenders: int, berries: int, stardust: array{amount: int, withStarPiece: int}}>
      */
     private function sizes(GymFeeding $gym): array
     {
@@ -76,7 +76,7 @@ final readonly class StardustInfoJsonPresenter
     }
 
     /**
-     * @return array{defenders: int, berries: int, stardust: array{amount: int, withStarPiece: int}, lastBerry: array{amount: int, withStarPiece: int}}
+     * @return array{defenders: int, berries: int, stardust: array{amount: int, withStarPiece: int}}
      */
     private function size(GymFeeding $gym, FedDefender $defender): array
     {
@@ -84,7 +84,6 @@ final readonly class StardustInfoJsonPresenter
             'defenders' => $defender->position,
             'berries' => $gym->berriesUpTo($defender->position),
             'stardust' => $this->amounts($gym->stardustUpTo($defender->position)),
-            'lastBerry' => $this->amounts($defender->lastBerry),
         ];
     }
 
